@@ -24,7 +24,7 @@ WhatsVault 1.6.7 2.26.47.xx
 
 [NOTE]
 * APK Business 2.26.47 tidak tersedia, jadi dukungan business belum diuji runtime
-* CustomTime diverifikasi di perangkat (anchor fallback 2.26.47); fitur tema CSS dan status expiry masih memakai fallback bawaan saat anchor baru tidak ketemu
+* CustomTime dan discovery tema CSS diverifikasi di perangkat untuk 2.26.47; status expiry memakai fallback FMessage saat getter khusus tidak ditemukan
 * versionCode 15
 
 WhatsVault 1.6.4.8 2.26.46.xx

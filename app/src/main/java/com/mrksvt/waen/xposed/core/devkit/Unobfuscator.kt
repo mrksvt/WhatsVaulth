@@ -1061,7 +1061,7 @@ object Unobfuscator {
     @Throws(Exception::class)
     fun loadSelectedThemeSchemeMethod(classLoader: ClassLoader): Method {
         return UnobfuscatorCache.getInstance().getMethod(classLoader) {
-            bridge.findMethod {
+            val legacy = bridge.findMethod {
                 matcher {
                     modifiers = Modifier.STATIC
                     paramCount = 1
@@ -1069,6 +1069,24 @@ object Unobfuscator {
                 }
             }.firstOrNull {
                 it.paramTypeNames.firstOrNull() == it.className && it.returnTypeName != "void"
+            }
+            if (legacy != null) return@getMethod legacy.getMethodInstance(classLoader)
+
+            // 2.26.47: selected_scheme_id pindah ke method instance tanpa parameter.
+            // Method static lama tetap menjadi accessor cache satu-parameter yang
+            // memanggil method instance tersebut dan mengembalikan tipe scheme sama.
+            val selectedScheme = bridge.findMethod {
+                matcher {
+                    paramCount = 0
+                    usingStrings("selected_scheme_id")
+                }
+            }.firstOrNull { !Modifier.isStatic(it.modifiers) && it.returnTypeName != "void" }
+                ?: throw NoSuchMethodException("Selected theme scheme reader not found")
+            selectedScheme.callers.firstOrNull {
+                Modifier.isStatic(it.modifiers) &&
+                        it.paramCount == 1 &&
+                        it.paramTypeNames.firstOrNull() == selectedScheme.className &&
+                        it.returnTypeName == selectedScheme.returnTypeName
             }?.getMethodInstance(classLoader)
                 ?: throw NoSuchMethodException("Selected theme scheme method not found")
         }
@@ -1089,7 +1107,22 @@ object Unobfuscator {
                 .map { it.field.name }.toSet()
             schemeFields.firstOrNull { it.field.name !in written }
                 ?.field?.getFieldInstance(classLoader)
-                ?: throw NoSuchFieldException("Default theme scheme field not found")
+                ?: run {
+                    // 2.26.47: skema default dibungkus provider (getValue) dibanding field
+                    // scheme langsung. Cari field kelas yang sama, dibaca method ini, dan
+                    // tipe fieldnya punya getter tanpa parameter yang dipanggil method.
+                    val provider = methodData.usingFields.firstOrNull { using ->
+                        val fieldTypeName = using.field.typeName
+                        using.field.declaredClassName == method.declaringClass.name &&
+                                methodData.invokes.any {
+                                    it.className == fieldTypeName &&
+                                            it.paramCount == 0 &&
+                                            it.returnTypeName != "void"
+                                }
+                    }
+                    provider?.field?.getFieldInstance(classLoader)
+                        ?: throw NoSuchFieldException("Default theme scheme field not found")
+                }
         }
     }
 

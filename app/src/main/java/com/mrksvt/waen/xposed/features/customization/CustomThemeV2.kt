@@ -154,8 +154,11 @@ class CustomThemeV2(loader: ClassLoader, preferences:SharedPreferences) :
         XposedBridge.hookMethod(selectedScheme, object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 if (!isCustomColorsEnabled()) return
-                val default = defaultScheme.get(param.args[0]) ?: return
-                param.result = default
+                val fieldValue = defaultScheme.get(param.args[0]) ?: return
+                val default = if (selectedScheme.returnType.isInstance(fieldValue)) fieldValue else {
+                    runCatching { XposedHelpers.callMethod(fieldValue, "getValue") }.getOrNull()
+                } ?: return
+                if (selectedScheme.returnType.isInstance(default)) param.result = default
             }
         })
     }
