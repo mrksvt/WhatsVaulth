@@ -31,6 +31,7 @@ Bukti versi:
 - Pool DEX: 558421 string.
 - `check_anchors.py`: satu laporan REGRESSION tersisa untuk anchor lama yang sengaja dipertahankan; fallback struktural ada di `loadOriginalMessageKey`.
 - Business 2.26.47 belum diuji runtime karena APK/perangkat tidak tersedia.
+- CustomTime 2.26.47: anchor lama `223, 224` tetap dipertahankan; fallback struktural menemukan `X.FJ7->A04(Context, Calendar)` setelah literal pindah ke helper pembanding Calendar. Runtime PASS pada 2026-11-29 (`FeatureLoader` 81/81).
 
 **Tanggal:** 2026-10-28  
 **Fork:** git@github.com:mrksvt/WhatsVaulth.git (HEAD 60d940cd)  

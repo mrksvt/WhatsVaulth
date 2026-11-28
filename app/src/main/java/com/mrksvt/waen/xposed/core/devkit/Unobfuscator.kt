@@ -755,7 +755,7 @@ object Unobfuscator {
     @JvmStatic
     fun loadTimeToSecondsMethod(classLoader: ClassLoader): Method {
         return UnobfuscatorCache.getInstance().getMethod(classLoader) {
-            bridge.findMethod {
+            val legacy = bridge.findMethod {
                 matcher {
                     usingNumbers(223, 224)
                     modifiers = Modifier.STATIC
@@ -763,7 +763,31 @@ object Unobfuscator {
                     paramCount = 2
                     paramTypes(null, "java.util.Calendar")
                 }
-            }.single().getMethodInstance(classLoader)
+            }
+            if (legacy.isNotEmpty()) return@getMethod legacy.single().getMethodInstance(classLoader)
+
+            // 2.26.47: literal 223/224 pindah ke helper pembanding dua Calendar, sehingga
+            // formatter (Context, Calendar) tidak lagi memuatnya. Cari lewat bentuk
+            // struktural: static, String, 2 param dengan param terakhir Calendar, dan
+            // memanggil formatter lain ber-param (Context, String, Calendar).
+            val candidates = bridge.findMethod {
+                matcher {
+                    modifiers = Modifier.STATIC
+                    returnType = "java.lang.String"
+                    paramCount = 2
+                    paramTypes(null, "java.util.Calendar")
+                }
+            }
+            candidates.firstOrNull { method ->
+                method.invokes.any { invoke ->
+                    invoke.isMethod &&
+                            invoke.paramCount == 3 &&
+                            invoke.paramTypeNames.getOrNull(1) == "java.lang.String" &&
+                            invoke.paramTypeNames.getOrNull(2) == "java.util.Calendar" &&
+                            invoke.returnTypeName == "java.lang.String"
+                }
+            }?.getMethodInstance(classLoader)
+                ?: throw Exception("TimeToSeconds method not found")
         }
     }
 
