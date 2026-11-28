@@ -477,6 +477,14 @@ public class FeatureCatalog {
                 null,
                 Arrays.asList("toast", "viewed", "status", "notification")));
 
+        catalog.add(new SearchableFeature("status_expiration_time",
+                context.getString(R.string.status_expiration_time),
+                context.getString(R.string.status_expiration_time_sum),
+                SearchableFeature.Category.GENERAL,
+                SearchableFeature.FragmentType.GENERAL,
+                null,
+                Arrays.asList("status", "expiration", "time", "expires")));
+
         // PRIVACY FRAGMENT
         catalog.add(new SearchableFeature("typearchive",
                 context.getString(R.string.hide_archived_chat),
@@ -711,6 +719,14 @@ public class FeatureCatalog {
                 null,
                 Arrays.asList("download", "view", "once")));
 
+        catalog.add(new SearchableFeature("downloadvideonote",
+                context.getString(R.string.downloadvideonote),
+                context.getString(R.string.downloadvideonote_sum),
+                SearchableFeature.Category.MEDIA,
+                SearchableFeature.FragmentType.MEDIA,
+                null,
+                Arrays.asList("download", "video", "note")));
+
         catalog.add(new SearchableFeature("video_limit_size",
                 context.getString(R.string.increase_video_size_limit),
                 null,
@@ -822,6 +838,30 @@ public class FeatureCatalog {
                 SearchableFeature.FragmentType.MEDIA,
                 null,
                 Arrays.asList("voice", "note", "speed")));
+
+        catalog.add(new SearchableFeature("audio_speed_control",
+                context.getString(R.string.audio_speed_control),
+                context.getString(R.string.audio_speed_control_sum),
+                SearchableFeature.Category.MEDIA,
+                SearchableFeature.FragmentType.MEDIA,
+                null,
+                Arrays.asList("audio", "speed", "control", "voice", "note")));
+
+        catalog.add(new SearchableFeature("voice_note_high_quality",
+                context.getString(R.string.voice_note_high_quality),
+                context.getString(R.string.voice_note_high_quality_sum),
+                SearchableFeature.Category.MEDIA,
+                SearchableFeature.FragmentType.MEDIA,
+                null,
+                Arrays.asList("voice", "note", "quality", "bitrate")));
+
+        catalog.add(new SearchableFeature("voice_note_noise_level",
+                context.getString(R.string.voice_note_noise_suppression),
+                context.getString(R.string.voice_note_noise_suppression_sum),
+                SearchableFeature.Category.MEDIA,
+                SearchableFeature.FragmentType.MEDIA,
+                null,
+                Arrays.asList("voice", "note", "noise", "suppression")));
 
         catalog.add(new SearchableFeature("audio_transcription",
                 context.getString(R.string.audio_transcription),

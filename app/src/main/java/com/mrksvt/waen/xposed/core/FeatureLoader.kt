@@ -63,6 +63,7 @@ import com.mrksvt.waen.xposed.features.general.SeenTick
 import com.mrksvt.waen.xposed.features.general.ShareLimit
 import com.mrksvt.waen.xposed.features.general.ShowEditMessage
 import com.mrksvt.waen.xposed.features.general.Tasker
+import com.mrksvt.waen.xposed.features.general.StatusExpirationTime
 import com.mrksvt.waen.xposed.features.listeners.ContactItemListener
 import com.mrksvt.waen.xposed.features.listeners.ConversationItemListener
 import com.mrksvt.waen.xposed.features.listeners.MenuStatusListener
@@ -72,6 +73,10 @@ import com.mrksvt.waen.xposed.features.media.DownloadViewOnce
 import com.mrksvt.waen.xposed.features.media.MediaPreview
 import com.mrksvt.waen.xposed.features.media.MediaQuality
 import com.mrksvt.waen.xposed.features.media.StatusDownload
+import com.mrksvt.waen.xposed.features.media.AudioSpeedControl
+import com.mrksvt.waen.xposed.features.media.UnsupportedAudioTranscode
+import com.mrksvt.waen.xposed.features.media.VideoNoteDownloader
+import com.mrksvt.waen.xposed.features.media.VoiceNoteQuality
 import com.mrksvt.waen.xposed.features.others.ActivityController
 import com.mrksvt.waen.xposed.features.others.AudioTranscript
 import com.mrksvt.waen.xposed.features.others.BackupRestore
@@ -579,7 +584,12 @@ class FeatureLoader {
                 VoiceTTSFeature::class.java,
                 pluginIfPresent("com.mrksvt.waen.xposed.features.customization.CustomFont"),
                 DeletedMessageCapture::class.java,
-                DeletedBackupViewer::class.java
+                DeletedBackupViewer::class.java,
+                AudioSpeedControl::class.java,
+                VoiceNoteQuality::class.java,
+                UnsupportedAudioTranscode::class.java,
+                VideoNoteDownloader::class.java,
+                StatusExpirationTime::class.java
             )
 
             XposedBridge.log("Loading Plugins")

@@ -1,6 +1,7 @@
 package com.mrksvt.waen.xposed.features.customization
 
 import android.Manifest
+import android.R as AndroidR
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.pm.PackageManager
@@ -14,6 +15,7 @@ import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toDrawable
@@ -41,6 +43,9 @@ class CustomThemeV2(loader: ClassLoader, preferences:SharedPreferences) :
     Feature(loader, preferences) {
 
     companion object {
+        private val SYSTEM_BAR_BACKGROUNDS =
+            intArrayOf(AndroidR.id.statusBarBackground, AndroidR.id.navigationBarBackground)
+
         @JvmStatic
         private fun processColors(color: String, mapColors: HashMap<String, String>) {
             val inputColorFull: String = when (color.length) {
@@ -123,6 +128,7 @@ class CustomThemeV2(loader: ClassLoader, preferences:SharedPreferences) :
     override fun doHook() {
         properties = Utils.getProperties(prefs, "custom_css", "custom_filters")
         hookTheme()
+        hookThemeSchemes()
         hookWallpaper()
         XposedBridge.hookAllMethods(
             XposedHelpers.findClass("android.app.ActivityThread", classLoader),
@@ -134,6 +140,29 @@ class CustomThemeV2(loader: ClassLoader, preferences:SharedPreferences) :
                 }
             })
     }
+
+    private fun hookThemeSchemes() {
+        val selectedScheme = runCatching {
+            Unobfuscator.loadSelectedThemeSchemeMethod(classLoader)
+        }.onFailure { logDebug("Theme schemes not found: ${it.message}") }
+            .getOrNull() ?: return
+        val defaultScheme = runCatching {
+            Unobfuscator.loadDefaultThemeSchemeField(classLoader).apply { isAccessible = true }
+        }.onFailure { logDebug("Default theme scheme not found: ${it.message}") }
+            .getOrNull() ?: return
+
+        XposedBridge.hookMethod(selectedScheme, object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                if (!isCustomColorsEnabled()) return
+                val default = defaultScheme.get(param.args[0]) ?: return
+                param.result = default
+            }
+        })
+    }
+
+    private fun isCustomColorsEnabled(): Boolean =
+        prefs.getBoolean("changecolor", false) ||
+                properties?.getProperty("change_colors") == "true"
 
     private fun loadAndApplyColorsWallpaper() {
         val customWallpaper = prefs.getBoolean("wallpaper", false)
@@ -178,7 +207,9 @@ class CustomThemeV2(loader: ClassLoader, preferences:SharedPreferences) :
                             Manifest.permission.READ_EXTERNAL_STORAGE
                         ) == PackageManager.PERMISSION_GRANTED
                     ) {
-                        injectWallpaper(activity.findViewById(Utils.getID("root_view", "id")))
+                        val rootView = activity.findViewById<View>(Utils.getID("root_view", "id"))
+                        injectWallpaper(rootView)
+                        keepSystemBarsRedrawn(activity.window, rootView)
                     }
                 }
             })
@@ -442,6 +473,24 @@ class CustomThemeV2(loader: ClassLoader, preferences:SharedPreferences) :
         resolvedColors[color] ?: IColors.getFromIntColor(color, IColors.colors).also {
             resolvedColors[color] = it
         }
+
+    /**
+     * WhatsApp menaruh background system bar di decor view. Di beberapa perangkat bar itu
+     * digambar ulang tanpa warna kita, jadi tiap frame sebelum draw kita minta invalidate
+     * supaya warna hasil recolor dipakai lagi.
+     */
+    private fun keepSystemBarsRedrawn(window: Window, rootView: View?) {
+        val decor = window.decorView
+        decor.viewTreeObserver.addOnPreDrawListener {
+            var clearBar = false
+            for (id in SYSTEM_BAR_BACKGROUNDS) {
+                val bar = decor.findViewById<View>(id)
+                if (bar != null && bar.isShown) bar.invalidate() else clearBar = true
+            }
+            if (clearBar && rootView?.isAttachedToWindow == true) rootView.invalidate()
+            true
+        }
+    }
 
     private class ConversationCheck(activity: Activity, val isConversation: Boolean) {
         val activity = WeakReference(activity)

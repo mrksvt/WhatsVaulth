@@ -250,12 +250,6 @@ class Others(loader: ClassLoader, preferences:SharedPreferences) : Feature(loade
             }
         }
 
-        try {
-            customPlayBackSpeed()
-        } catch (e: Exception) {
-            log("customPlayBackSpeed skipped: ${e.message}")
-        }
-
         showOnline(showOnline)
 
         animationList()
@@ -322,16 +316,27 @@ class Others(loader: ClassLoader, preferences:SharedPreferences) : Feature(loade
             return
         }
 
+        // Baris header chat list (filter + row lain) digambar oleh method statis di build
+        // baru; tinggi per baris dipakai untuk memastikan yang dikurangi hanya baris filter.
+        val headerRowDimenId = runCatching { Unobfuscator.loadHeaderRowDimenId(classLoader) }
+            .onFailure { logDebug(it) }
+            .getOrDefault(0)
+
         try {
             XposedBridge.hookMethod(Unobfuscator.loadConversationsHeightMethod(classLoader), object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
-                    val context = Utils.application
-                    if (filterDimenId != 0) {
-                        val filterViewHeight =
-                            context.resources.getDimensionPixelSize(filterDimenId)
-                        val originalHeight = param.result as Int
-                        param.result = max(originalHeight - filterViewHeight, 0)
+                    if (filterDimenId == 0) return
+                    val resources = (WppCore.getCurrentActivity() ?: Utils.application).resources
+                    val filterViewHeight = resources.getDimensionPixelSize(filterDimenId)
+                    val originalHeight = param.result as? Int ?: return
+                    if (headerRowDimenId != 0) {
+                        val rowHeight = resources.getDimensionPixelSize(headerRowDimenId)
+                        val otherRows = originalHeight - filterViewHeight
+                        // Kalau tinggi bukan kelipatan tinggi baris, header tidak memuat
+                        // baris filter (mis. daftar tanpa filter), jadi jangan kurangi.
+                        if (otherRows < 0 || rowHeight <= 0 || otherRows % rowHeight != 0) return
                     }
+                    param.result = max(originalHeight - filterViewHeight, 0)
                 }
             })
         } catch (e: Throwable) {
@@ -562,39 +567,6 @@ class Others(loader: ClassLoader, preferences:SharedPreferences) : Feature(loade
         })
     }
 
-    private fun customPlayBackSpeed() {
-        val voicenoteSpeed = prefs.getFloat("voicenote_speed", 2.0f)
-        val playBackSpeed = Unobfuscator.loadPlaybackSpeed(classLoader)
-        
-        XposedBridge.hookMethod(playBackSpeed, object : XC_MethodHook() {
-            override fun beforeHookedMethod(param: MethodHookParam) {
-                super.beforeHookedMethod(param)
-                if (param.args[1] as Float == 2.0f) {
-                    param.args[1] = voicenoteSpeed
-                }
-            }
-        })
-        
-        val voicenoteClass = Unobfuscator.findFirstClassUsingName(classLoader, StringMatchType.EndsWith, "VoiceNoteProfileAvatarView")
-        val method = ReflectionUtils.findAllMethodsUsingFilter(voicenoteClass) { method1 -> 
-            method1.parameterCount == 4 && method1.parameterTypes[0] == Int::class.javaPrimitiveType && method1.returnType == Void.TYPE
-        }
-        
-        XposedBridge.hookMethod(method[method.size - 1], object : XC_MethodHook() {
-            @SuppressLint("SetTextI18n")
-            override fun afterHookedMethod(param: MethodHookParam) {
-                super.afterHookedMethod(param)
-                if (param.args[0] as Int == 3) {
-                    val view = param.thisObject as View
-                    val playback = view.findViewById<TextView>(Utils.getID("fast_playback_overlay", "id"))
-                    if (playback != null) {
-                        playback.text = voicenoteSpeed.toString().replace(".", ",") + "×"
-                    }
-                }
-            }
-        })
-    }
-
     private fun sendAudioType(selectedAudioType: Int) {
         val sendAudioTypeMethod = Unobfuscator.loadSendAudioTypeMethod(classLoader)
         
@@ -710,10 +682,21 @@ class Others(loader: ClassLoader, preferences:SharedPreferences) : Feature(loade
     }
 
     private fun hookProps() {
+        // Resolver tunggal lebih dulu: di build baru getter boolean/integer bertipe
+        // tetap ada tetapi bukan jalur yang dipakai WhatsApp, jadi override di sana
+        // tidak pernah terbaca. Kalau resolver hilang, jatuh ke getter lama.
+        val resolver = runCatching { Unobfuscator.loadPropsResolveMethod(classLoader) }
+            .onFailure { logDebug("Props resolver not found, using fallback getters") }
+            .getOrNull()
+        if (resolver != null) {
+            hookPropsResolver(resolver)
+            return
+        }
+
         val methodPropsBoolean = Unobfuscator.loadPropsBooleanMethod(classLoader)
         logDebug(Unobfuscator.getMethodDescriptor(methodPropsBoolean))
         val dataUsageActivityClass = WppCore.dataUsageActivityClass
-        
+
         XposedBridge.hookMethod(methodPropsBoolean, object : XC_MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {
                 val list = ReflectionUtils.findInstancesOfType(param.args, Integer::class.java)
@@ -738,6 +721,30 @@ class Others(loader: ClassLoader, preferences:SharedPreferences) : Feature(loade
                 val i = list[0].second.toInt()
                 val propValue = propsInteger[i] ?: return
                 param.result = propValue
+            }
+        })
+    }
+
+    private fun hookPropsResolver(resolver: Method) {
+        logDebug(Unobfuscator.getMethodDescriptor(resolver))
+        val idIndex = resolver.parameterTypes.indexOfLast { it == Int::class.javaPrimitiveType }
+        if (idIndex < 0) {
+            logDebug("Props resolver tanpa parameter id, fallback getter dipakai")
+            return
+        }
+        XposedBridge.hookMethod(resolver, object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                val id = param.args.getOrNull(idIndex) as? Int ?: return
+                val override = when (val original = param.result) {
+                    is Boolean -> propsBoolean[id]
+                    is Int -> propsInteger[id]
+                    // Tipe asli tidak diketahui: hanya kirim override kalau tipenya
+                    // tidak mungkin memicu ClassCastException di sisi WhatsApp.
+                    null -> propsBoolean[id] ?: propsInteger[id]
+                    else -> null
+                } ?: return
+                if (id == 4023 && ReflectionUtils.isCalledFromClass(WppCore.dataUsageActivityClass)) return
+                param.result = override
             }
         })
     }

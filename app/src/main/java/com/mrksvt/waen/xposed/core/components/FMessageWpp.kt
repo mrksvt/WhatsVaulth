@@ -10,6 +10,7 @@ import org.luckypray.dexkit.query.enums.StringMatchType
 import java.io.File
 import java.lang.reflect.Field
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 import java.util.Date
 import java.util.Objects
 
@@ -123,7 +124,13 @@ class FMessageWpp(fMessage: Any?) {
     }
 
     val originalKey: Key by lazy {
-        Key(getOriginalMessageKey?.invoke(fmessage), this)
+        val method = getOriginalMessageKey
+        val value = when {
+            method == null -> null
+            Modifier.isStatic(method.modifiers) -> method.invoke(null, fmessage)
+            else -> method.invoke(fmessage)
+        }
+        Key(value, this)
     }
 
     val isBroadcast: Boolean
@@ -482,6 +489,18 @@ class FMessageWpp(fMessage: Any?) {
             raw.replaceFirst(DEVICE_SUFFIX_REGEX, "@")
         }
 
+        private val identity: String?
+            get() = userRawString ?: phoneRawString
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is UserJid) return false
+            val id = identity ?: return false
+            return id == other.identity
+        }
+
+        override fun hashCode(): Int = identity?.hashCode() ?: System.identityHashCode(this)
+
         val phoneNumber: String?
             get() {
                 val str = phoneRawString
@@ -519,7 +538,8 @@ class FMessageWpp(fMessage: Any?) {
 
         val isNewsletter: Boolean
             get() {
-                return phoneRawString?.endsWith("@newsletter") ?: false
+                return phoneRawString?.endsWith("@newsletter") == true ||
+                        userRawString?.endsWith("@newsletter") == true
             }
 
         val isBroadcast: Boolean

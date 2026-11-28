@@ -1,5 +1,37 @@
 # FeaturesGap.md - WhatsVault (fork) vs OriginalWaEnhancer (upstream Dev4Mod/WaEnhancer)
 
+## Port WaEnhancer 1.6.7 + dukungan WhatsApp 2.26.47.10
+
+**Tanggal:** 2026-11-28
+**Upstream range:** `44050758..08fcba65`
+**Target WhatsApp:** `2.26.47.10`
+
+| Commit upstream | Status | Catatan |
+|---|---|---|
+| `a7c5b601` | adapted | SeparateGroup dipadukan dengan guard lokal agar tab tidak ditambah sebelum semua hook siap |
+| `dce4e58b` | ported | Deteksi chat aktif pada layout tablet lewat field path fragment |
+| `eee118f5` | ported | Method foto profil status dicari sepanjang hierarki ConversationsFragment |
+| `eb71e324` | N/A | Fork tidak memiliki PluginLoadingNotifier upstream |
+| `7d8648fe` | N/A | Bump 2.26.46 diganti target 2.26.47.xx |
+| `97dfbc5f` | ported | Resolver props instance untuk WhatsApp baru |
+| `11ffbc43` | ported | Redraw system bar ketika wallpaper Home aktif |
+| `b7c91503` | ported | Tema bawaan WhatsApp dinonaktifkan saat custom colors aktif |
+| `fea97885` | adapted | Slider speed, voice quality, noise suppression, AAC transcode, video-note download, status expiry diadaptasi ke legacy Xposed |
+| `3fde113b` | N/A | Changelog upstream |
+| `09f93525` | N/A | Version bump upstream |
+| `1f581f4b` | N/A | Link repo upstream tidak berlaku untuk fork |
+| `e7cfd06e` | adapted | Discovery IGStatus/filter dipadukan dengan fallback lokal 2.26.46 |
+| `b0a27e4e` | ported | Tinggi filter row dikurangi hanya ketika row benar-benar ada |
+| `08fcba65` | N/A | Changelog upstream |
+| `21cafe30` | adapted | Fallback struktural original-message key saat anchor string hilang di 2.26.47 |
+
+Bukti versi:
+
+- APK Google Drive tervalidasi sebagai `com.whatsapp` versionName `2.26.47.10`, versionCode `264701010`.
+- Pool DEX: 558421 string.
+- `check_anchors.py`: satu laporan REGRESSION tersisa untuk anchor lama yang sengaja dipertahankan; fallback struktural ada di `loadOriginalMessageKey`.
+- Business 2.26.47 belum diuji runtime karena APK/perangkat tidak tersedia.
+
 **Tanggal:** 2026-10-28  
 **Fork:** git@github.com:mrksvt/WhatsVaulth.git (HEAD 60d940cd)  
 **Upstream:** https://github.com/Dev4Mod/WaEnhancer.git (HEAD 82c7a50a, 1.6.2)  
