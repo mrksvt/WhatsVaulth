@@ -73,8 +73,8 @@ class MenuStatusListener(classLoader: ClassLoader, preferences:SharedPreferences
                 )
 
                 var added = 0
-                try {
-                    for (menuStatus in menuStatuses) {
+                for (menuStatus in menuStatuses) {
+                    try {
                         val menuItem = menuStatus.addMenu(menu, statusData) ?: continue
 
                         menuItem.setOnMenuItemClickListener { item ->
@@ -82,9 +82,9 @@ class MenuStatusListener(classLoader: ClassLoader, preferences:SharedPreferences
                             true
                         }
                         added++
+                    } catch (e: Throwable) {
+                        XposedBridge.log("[MenuStatus] addMenu ${menuStatus.javaClass.simpleName} EX: ${e.javaClass.simpleName}: ${e.message}")
                     }
-                } catch (e: Throwable) {
-                    XposedBridge.log("[MenuStatus] addMenu EX: ${e.javaClass.simpleName}: ${e.message}")
                 }
                 XposedBridge.log("[MenuStatus] done statusSize=${listStatus?.size ?: "NULL"} added=$added")
             }

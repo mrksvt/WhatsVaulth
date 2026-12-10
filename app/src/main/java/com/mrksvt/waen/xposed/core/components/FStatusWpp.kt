@@ -94,10 +94,37 @@ class FStatusWpp(val fstatus: Any?) {
                     val file = File(v)
                     if (file.exists()) return file
                 }
+                if (v is List<*>) {
+                    resolveFromList(v)?.let { return it }
+                    continue
+                }
                 val fileMethod = findFileMethod(v.javaClass)
                 if (fileMethod != null) return fileMethod.apply { isAccessible = true }.invoke(v) as? File
             }
             c = c.superclass
+        }
+        // 2.26.49+: media collection exposed via no-arg List getter (e.g. FStatusMedia.A0l)
+        c = classFMediaStatus
+        while (c != null && c != Any::class.java) {
+            for (m in c.declaredMethods) {
+                if (m.parameterCount != 0 || java.lang.reflect.Modifier.isStatic(m.modifiers)) continue
+                if (!List::class.java.isAssignableFrom(m.returnType)) continue
+                m.isAccessible = true
+                val list = runCatching { m.invoke(fstatus) }.getOrNull() as? List<*> ?: continue
+                resolveFromList(list)?.let { return it }
+            }
+            c = c.superclass
+        }
+        return null
+    }
+
+    private fun resolveFromList(list: List<*>): File? {
+        for (item in list) {
+            if (item == null) continue
+            if (item is File) return item
+            findFileMethod(item.javaClass)?.let { fm ->
+                (runCatching { fm.apply { isAccessible = true }.invoke(item) }.getOrNull() as? File)?.let { return it }
+            }
         }
         return null
     }
