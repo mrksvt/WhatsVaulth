@@ -3,6 +3,8 @@ package com.mrksvt.waen.xposed.features.media
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.text.TextUtils
 import android.view.Menu
 import android.view.MenuItem
@@ -11,6 +13,7 @@ import com.mrksvt.waen.R
 import com.mrksvt.waen.xposed.core.Feature
 import com.mrksvt.waen.xposed.core.WppCore
 import com.mrksvt.waen.xposed.core.components.StatusItemWpp
+import com.mrksvt.waen.xposed.core.db.MessageStore
 import com.mrksvt.waen.xposed.core.devkit.Unobfuscator
 import com.mrksvt.waen.xposed.features.listeners.MenuStatusListener
 import com.mrksvt.waen.xposed.utils.MimeTypeUtils
@@ -75,29 +78,41 @@ class StatusDownload(loader: ClassLoader, preferences:SharedPreferences) : Featu
                 return
             }
 
-            val file = statusItem.getMediaFile()
-            if (file == null) {
-                Utils.showToast(Utils.getString(R.string.download_not_available), Toast.LENGTH_SHORT)
-                return
-            }
+            Utils.executor.execute {
+                val file = resolveFile(statusItem)
+                if (file == null) {
+                    Utils.showToast(Utils.getString(R.string.download_not_available), Toast.LENGTH_SHORT)
+                    return@execute
+                }
 
-            val intent = Intent()
-            val clazz = Unobfuscator.findFirstClassUsingName(classLoader, StringMatchType.EndsWith, "MediaComposerActivity")
-            intent.setClassName(Utils.application.packageName, clazz.name)
-            intent.putExtra("jids", arrayListOf("status@broadcast"))
-            intent.putExtra("android.intent.extra.STREAM", arrayListOf(Uri.fromFile(file)))
-            intent.putExtra("android.intent.extra.TEXT", fMessage?.messageStr)
-            WppCore.getCurrentActivity()?.startActivity(intent)
+                val intent = Intent()
+                val clazz = Unobfuscator.findFirstClassUsingName(classLoader, StringMatchType.EndsWith, "MediaComposerActivity")
+                intent.setClassName(Utils.application.packageName, clazz.name)
+                intent.putExtra("jids", arrayListOf("status@broadcast"))
+                intent.putExtra("android.intent.extra.STREAM", arrayListOf(Uri.fromFile(file)))
+                intent.putExtra("android.intent.extra.TEXT", fMessage?.messageStr)
+                Handler(Looper.getMainLooper()).post {
+                    WppCore.getCurrentActivity()?.startActivity(intent)
+                }
+            }
 
         } catch (e: Throwable) {
             Utils.showToast(e.message, Toast.LENGTH_SHORT)
         }
     }
 
+    private fun resolveFile(statusItem: StatusItemWpp): File? {
+        statusItem.getMediaFile()?.takeIf { it.isFile && it.length() > 0 }?.let { return it }
+        if (!statusItem.isMediaFile) return null
+        val key = statusItem.messageID
+        if (key.isEmpty()) return null
+        return MessageStore.getInstance().getStatusMediaFile(key)
+    }
+
     private fun downloadFile(statusItem: StatusItemWpp) {
         Utils.executor.execute {
             try {
-                val file = statusItem.getMediaFile()
+                val file = resolveFile(statusItem)
                 if (file == null) {
                     Utils.showToast(Utils.getString(R.string.download_not_available), Toast.LENGTH_LONG)
                     return@execute

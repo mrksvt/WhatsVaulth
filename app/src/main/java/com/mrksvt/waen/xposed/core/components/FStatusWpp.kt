@@ -82,61 +82,42 @@ class FStatusWpp(val fstatus: Any?) {
         }
     }
 
-    fun getMediaFile(): File? {
+    private val mediaFileAccessor: Pair<(Any) -> Any?, Method>? by lazy {
+        val fromField = classFMediaStatus.declaredFields.firstNotNullOfOrNull { field ->
+            findFileMethod(field.type)?.let { method ->
+                field.isAccessible = true
+                Pair<(Any) -> Any?, Method>({ field.get(it) }, method)
+            }
+        }
+        fromField ?: classFMediaStatus.declaredMethods.firstNotNullOfOrNull { getter ->
+            if (getter.parameterCount != 0 || java.lang.reflect.Modifier.isStatic(getter.modifiers)) {
+                return@firstNotNullOfOrNull null
+            }
+            findFileMethod(getter.returnType)?.let { method ->
+                getter.isAccessible = true
+                Pair<(Any) -> Any?, Method>({ getter.invoke(it) }, method)
+            }
+        }
+    }
+
+    private fun findFileMethod(type: Class<*>): Method? {
+        if (type.isPrimitive || type.isArray) return null
+        return type.declaredMethods.firstOrNull {
+            it.returnType == File::class.java && it.parameterCount == 0 &&
+                    !java.lang.reflect.Modifier.isStatic(it.modifiers)
+        }?.apply { isAccessible = true }
+    }
+
+    fun getMediaData(): Any? {
         if (!isMediaFile) return null
-        var c: Class<*>? = classFMediaStatus
-        while (c != null && c != Any::class.java) {
-            for (f in c.declaredFields) {
-                f.isAccessible = true
-                val v = runCatching { f.get(fstatus) }.getOrNull() ?: continue
-                if (v is File) return v
-                if (v is String && v.isNotBlank()) {
-                    val file = File(v)
-                    if (file.exists()) return file
-                }
-                if (v is List<*>) {
-                    resolveFromList(v)?.let { return it }
-                    continue
-                }
-                val fileMethod = findFileMethod(v.javaClass)
-                if (fileMethod != null) return fileMethod.apply { isAccessible = true }.invoke(v) as? File
-            }
-            c = c.superclass
-        }
-        // 2.26.49+: media collection exposed via no-arg List getter (e.g. FStatusMedia.A0l)
-        c = classFMediaStatus
-        while (c != null && c != Any::class.java) {
-            for (m in c.declaredMethods) {
-                if (m.parameterCount != 0 || java.lang.reflect.Modifier.isStatic(m.modifiers)) continue
-                if (!List::class.java.isAssignableFrom(m.returnType)) continue
-                m.isAccessible = true
-                val list = runCatching { m.invoke(fstatus) }.getOrNull() as? List<*> ?: continue
-                resolveFromList(list)?.let { return it }
-            }
-            c = c.superclass
-        }
-        return null
+        val (mediaData, _) = mediaFileAccessor ?: return null
+        return runCatching { mediaData(fstatus!!) }.getOrNull()
     }
 
-    private fun resolveFromList(list: List<*>): File? {
-        for (item in list) {
-            if (item == null) continue
-            if (item is File) return item
-            findFileMethod(item.javaClass)?.let { fm ->
-                (runCatching { fm.apply { isAccessible = true }.invoke(item) }.getOrNull() as? File)?.let { return it }
-            }
-        }
-        return null
-    }
-
-    private fun findFileMethod(clazz: Class<*>): java.lang.reflect.Method? {
-        var c: Class<*>? = clazz
-        while (c != null && c != Any::class.java) {
-            val m = c.declaredMethods.firstOrNull { it.returnType == File::class.java }
-            if (m != null) return m
-            c = c.superclass
-        }
-        return null
+    fun getMediaFile(): File? {
+        val item = getMediaData() ?: return null
+        val method = mediaFileAccessor?.second ?: return null
+        return runCatching { method.invoke(item) as? File }.getOrNull()
     }
 
     override fun toString(): String {

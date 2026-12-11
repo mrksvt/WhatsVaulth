@@ -16,6 +16,8 @@ WhatsVault 1.6.7 2.26.47.xx
 * Chat yang sedang dibuka tidak terdeteksi pada layout tablet
 * System bar berkedip hitam di atas wallpaper Home
 * Instagram-style status tidak termuat di versi baru
+* Menu status (Unduh, Bagikan status, Hapus, Lihat semua) hilang di WhatsApp 2.26.49
+* Unduh status gagal pada WhatsApp 2.26.49 karena media hanya tercatat di status.db
 * Celah kosong di atas daftar chat saat filter chat disembunyikan
 
 [UPDATED]

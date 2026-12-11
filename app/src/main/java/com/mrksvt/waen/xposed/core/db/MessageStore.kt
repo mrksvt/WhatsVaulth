@@ -129,6 +129,54 @@ class MessageStore private constructor() {
         return null
     }
 
+    /**
+     * Resolves the local file of a status from WhatsApp's status.db.
+     * 2.26.49+ keeps status media linked there while the FMessage carries no File.
+     */
+    fun getStatusMediaFile(messageKey: String): File? {
+        val dbFile = File(Utils.application.filesDir.parentFile, "/databases/status.db")
+        if (!dbFile.exists()) return null
+        return try {
+            SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+                .use { db ->
+                    var rowId = -1L
+                    db.query("status", arrayOf("row_id"), "uuid=?", arrayOf(messageKey), null, null, null)
+                        .use { c -> if (c.moveToFirst()) rowId = c.getLong(0) }
+                    if (rowId < 0) return null
+                    var path: String? = null
+                    db.rawQuery(
+                        "SELECT mc.file_path FROM status_media_link sml " +
+                                "JOIN media_content mc ON sml.media_content_row_id = mc.row_id " +
+                                "WHERE sml.status_row_id = ? LIMIT 1",
+                        arrayOf(rowId.toString())
+                    ).use { c -> if (c.moveToFirst() && !c.isNull(0)) path = c.getString(0) }
+                    if (path.isNullOrEmpty()) {
+                        db.rawQuery(
+                            "SELECT st.thumbnail_path FROM status_thumbnail st " +
+                                    "JOIN media_content mc ON st.media_content_row_id = mc.row_id " +
+                                    "WHERE st.status_row_id = ? AND mc.file_path IS NOT NULL LIMIT 1",
+                            arrayOf(rowId.toString())
+                        ).use { c ->
+                            if (c.moveToFirst() && !c.isNull(0)) path = c.getString(0)
+                        }
+                    }
+                    path?.let { resolveMediaPath(it) }?.takeIf { it.isFile && it.length() > 0 }
+                }
+        } catch (e: Exception) {
+            XposedBridge.log(e)
+            null
+        }
+    }
+
+    private fun resolveMediaPath(path: String): File? {
+        val app = Utils.application
+        val appName = app.applicationInfo.loadLabel(app.packageManager).toString()
+        val candidates = ArrayList<File>()
+        if (path.startsWith("/")) candidates.add(File(path))
+        app.externalMediaDirs.firstOrNull()?.let { candidates.add(File(it, "$appName/$path")) }
+        return candidates.firstOrNull { it.exists() && it.isFile }
+    }
+
     fun getCurrentMessageByID(row_id: Long): String {
         val db = sqLiteDatabase ?: return ""
         val columns = arrayOf("text_data")
