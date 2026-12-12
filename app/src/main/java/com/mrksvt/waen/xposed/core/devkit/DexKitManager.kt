@@ -7,7 +7,10 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
-class DexKitManager(private val apkPath: String) {
+class DexKitManager(
+    private val apkPath: String,
+    private val classLoader: ClassLoader?
+) {
 
     fun interface BridgeCallable<T> {
         @Throws(Exception::class)
@@ -79,7 +82,12 @@ class DexKitManager(private val apkPath: String) {
 
     private fun createBridge(): DexKitBridge {
         return try {
-            DexKitBridge.create(apkPath)
+            if (classLoader != null && !java.io.File(apkPath).exists()) {
+                // Module APK bisa hilang setelah update saat WhatsApp masih terbuka.
+                DexKitBridge.create(classLoader, true)
+            } else {
+                DexKitBridge.create(apkPath)
+            }
         } catch (e: Throwable) {
             throw RuntimeException("Failed to initialize DexKit bridge", e)
         }

@@ -489,6 +489,16 @@ class FMessageWpp(fMessage: Any?) {
             raw.replaceFirst(DEVICE_SUFFIX_REGEX, "@")
         }
 
+        val lidRawString: String?
+            get() = listOf(userRawString, phoneRawString).firstOrNull { it?.endsWith("@lid") == true }
+
+        val pnRawString: String?
+            get() = listOf(phoneRawString, userRawString)
+                .firstOrNull { it != null && !it.endsWith("@lid") }
+
+        val chatKey: String?
+            get() = lidRawString ?: pnRawString
+
         private val identity: String?
             get() = userRawString ?: phoneRawString
 

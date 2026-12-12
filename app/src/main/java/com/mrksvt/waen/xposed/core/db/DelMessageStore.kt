@@ -43,8 +43,15 @@ class DelMessageStore private constructor(context: Context) {
         }
     }
 
-    fun insertMessage(jid: String, msgid: String, timestamp: Long) {
-        val message = DelMessage(jid = jid, msgid = msgid, timestamp = timestamp)
+    fun insertMessage(chatLid: String?, chatPhone: String?, msgid: String, timestamp: Long) {
+        val jid = chatLid ?: chatPhone ?: return
+        val message = DelMessage(
+            jid = jid,
+            chatLid = chatLid,
+            chatPhone = chatPhone,
+            msgid = msgid,
+            timestamp = timestamp
+        )
         try {
             dao.insertMessage(message)
         } catch (t: Throwable) {
@@ -92,6 +99,18 @@ class DelMessageStore private constructor(context: Context) {
         try {
             dao.insertMessage(message)
         } catch (t: Throwable) {
+        }
+    }
+
+    fun getMessagesByChat(chatLid: String?, chatPhone: String?): HashSet<String> {
+        val chatJids = listOfNotNull(chatLid, chatPhone)
+        if (chatJids.isEmpty()) return HashSet()
+        val jids = chatJids + chatJids.map { it.substringBefore('@') }
+        return try {
+            dao.updateChatJids(chatLid, chatPhone, jids)
+            HashSet(dao.getMessagesByChat(chatLid, chatPhone, jids))
+        } catch (t: Throwable) {
+            HashSet()
         }
     }
 

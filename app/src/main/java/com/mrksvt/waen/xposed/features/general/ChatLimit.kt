@@ -18,6 +18,7 @@ import android.content.SharedPreferences
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import java.lang.ref.WeakReference
+import java.util.concurrent.TimeUnit
 
 class ChatLimit(loader: ClassLoader, preferences:SharedPreferences) :
     Feature(loader, preferences) {
@@ -69,9 +70,16 @@ class ChatLimit(loader: ClassLoader, preferences:SharedPreferences) :
         })
 
         if (revokeallmessages) {
-            XposedBridge.hookMethod(chatLimitDelete2Method, object : XC_MethodHook() {
-                private var unhooked: Unhook? = null
+            val maxAge = TimeUnit.DAYS.toMillis(3)
+            val bypassTimeLimit = ThreadLocal<Boolean>()
 
+            XposedBridge.hookMethod(chatLimitDeleteMethod, object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if (bypassTimeLimit.get() == true) param.result = 0L
+                }
+            })
+
+            XposedBridge.hookMethod(chatLimitDelete2Method, object : XC_MethodHook() {
                 @Throws(Throwable::class)
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     val list = ReflectionUtils.findInstancesOfType(
@@ -80,32 +88,15 @@ class ChatLimit(loader: ClassLoader, preferences:SharedPreferences) :
                     )
                     if (list.isEmpty()) return
                     val listMessages = list[0]!!.second
-                    var isExpired = false
-                    for (fmessageObj in listMessages) {
-                        val timestamp = fmessageTimestampMethod.getLong(fmessageObj)
-                        // verify message is expired (max: 3 days)
-                        if (System.currentTimeMillis() - timestamp > 3 * 24 * 60 * 60 * 1000) {
-                            isExpired = true
-                            break
-                        }
+                    val now = System.currentTimeMillis()
+                    val hasExpired = listMessages.any { fmessageObj ->
+                        now - fmessageTimestampMethod.getLong(fmessageObj) > maxAge
                     }
-                    if (!isExpired) {
-                        unhooked = XposedBridge.hookMethod(
-                            chatLimitDeleteMethod,
-                            object : XC_MethodHook() {
-                                override fun afterHookedMethod(param: MethodHookParam) {
-                                    if (ReflectionUtils.isCalledFromMethod(chatLimitDelete2Method)) {
-                                        param.setResult(0L)
-                                    }
-                                }
-                            })
-                    }
+                    if (!hasExpired) bypassTimeLimit.set(true)
                 }
 
                 override fun afterHookedMethod(param: MethodHookParam?) {
-                    if (unhooked != null) {
-                        unhooked!!.unhook()
-                    }
+                    bypassTimeLimit.remove()
                 }
             })
         }

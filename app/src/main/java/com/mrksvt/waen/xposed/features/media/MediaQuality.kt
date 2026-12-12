@@ -32,11 +32,10 @@ class MediaQuality(loader: ClassLoader, preferences: SharedPreferences) :
 
         if (!videoQuality && !imageQuality) return
 
-        Others.propsBoolean[14447] = false
-
         enableMediaQualityForStories()
 
         if (videoQuality) {
+            Others.propsBoolean[14447] = false
             Others.propsBoolean[5549] = true
 
             val processVideoQualityClass = Unobfuscator.loadProcessVideoQualityClass(classLoader)

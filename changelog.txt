@@ -1,3 +1,40 @@
+WhatsVault 1.7.0 2.26.49.xx
+
+[ADDED]
+* Warna Monet lanjutan: latar info chat dan wallpaper bawaan ikut tema sistem
+* Warna gelembung chat otomatis dari palette Monet, terpisah untuk mode terang dan gelap
+* Pilihan mode label bottom bar: ikon saja, label, atau label hanya untuk tab terpilih
+* Tombol lompat ke pesan pertama di atas tombol scroll-to-bottom, bisa lewat menu atau tombol
+* Opsi menyembunyikan ikon launcher WhatsVault
+* Unduh foto sampul profil dan kontak
+* Tick pesan bisa diketuk untuk melihat kapan pesan terkirim dan terbaca
+* Tasker menerima event untuk pesan yang Anda kirim sendiri
+* Pilihan jenis chat untuk toast pesan yang dihapus: pribadi, grup, status
+
+[IMPROVED]
+* Voice note tidak lagi memakai DTX supaya suara tidak terpotong di awal
+* Sisa waktu status pindah ke baris kedua saat tidak muat satu baris
+* Status yang sedang dilihat langsung ditandai terbaca saat membalas status
+* AntiRevoke menyimpan chat lewat LID dan nomor telepon, revoke yang terlewat tetap diblokir
+* Perhitungan kualitas video WhatsApp hanya dimatikan saat kualitas HD video aktif
+* Bagikan status memindahkan file ke folder media WhatsApp agar composer mau menerimanya
+* Teks berjalan nama kontak berhenti setelah beberapa putaran
+* Floating bottom bar: tombol mengambang tetap di atas bar dan tab terpilih mengikuti bentuk bar
+* DexKit dibuka ulang dari memori setelah module diperbarui, cache anchor tidak hilang
+
+[FIXED]
+* Pesan tidak lagi hilang delivery receipt-nya saat HideSeen aktif
+* Nama pengirim tidak dikenal pada chat LID karena lookup memakai kontak nomor telepon
+* Waktu edit pesan menampilkan waktu asli, bukan waktu pesan dibuat
+* Hook WhatsApp 2.26.48: skema tema, status item, status online, chat terkunci
+* Status tanpa getter timestamp tidak lagi gagal setiap kali module dimuat
+* Revoke status tanpa FMessage dan revoke grup dari pesan sendiri ikut diblokir
+* Unduh foto sampul dan status gagal ketika file hanya ada di penyimpanan privat
+
+[NOTE]
+* Port ini lolos compile dan assemble; hook belum diuji runtime di perangkat
+* versionCode 16
+
 WhatsVault 1.6.7 2.26.47.xx
 
 [ADDED]

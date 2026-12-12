@@ -6,13 +6,13 @@ import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.core.view.children
-import androidx.core.widget.NestedScrollView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
@@ -128,19 +128,21 @@ class CopySelectionMessage(classLoader: ClassLoader, prefs: SharedPreferences) :
             gravity = Gravity.TOP
             setLineSpacing(0f, 1.4f)
             isVerticalScrollBarEnabled = true
+            scrollBarStyle = View.SCROLLBARS_INSIDE_INSET
+            showSoftInputOnFocus = false
+            setTextIsSelectable(true)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            setSelection(0)
+            setOnTouchListener { view, event ->
+                val holding = event.actionMasked != MotionEvent.ACTION_UP &&
+                        event.actionMasked != MotionEvent.ACTION_CANCEL
+                view.parent?.requestDisallowInterceptTouchEvent(holding)
+                false
+            }
         }
         textInputLayout.addView(editText)
-
-        val scrollView = NestedScrollView(ctx).apply {
-            isVerticalScrollBarEnabled = true
-            scrollBarStyle = View.SCROLLBARS_INSIDE_INSET
-            addView(textInputLayout)
-        }
 
         val textColor = DesignUtils.getPrimaryTextColor()
         val outlineColor = Color.argb(
@@ -169,7 +171,7 @@ class CopySelectionMessage(classLoader: ClassLoader, prefs: SharedPreferences) :
         val container = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(16.dp(), 8.dp(), 16.dp(), 16.dp())
-            addView(scrollView)
+            addView(textInputLayout)
             addView(closeButton)
         }
 

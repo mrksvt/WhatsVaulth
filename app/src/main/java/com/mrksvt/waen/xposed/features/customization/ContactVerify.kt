@@ -43,7 +43,7 @@ class ContactVerify(loader: ClassLoader, preferences:SharedPreferences) :
         return TextView(activity).apply {
             ellipsize = TextUtils.TruncateAt.MARQUEE
             isSingleLine = true
-            marqueeRepeatLimit = -1
+            marqueeRepeatLimit = 1
             textSize = 10f
             isFocusable = true
             isFocusableInTouchMode = true

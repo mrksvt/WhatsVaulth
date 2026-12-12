@@ -1,5 +1,57 @@
 # FeaturesGap.md - WhatsVault (fork) vs OriginalWaEnhancer (upstream Dev4Mod/WaEnhancer)
 
+## Port WaEnhancer 1.7.0 + dukungan WhatsApp 2.26.48/2.26.49
+
+**Tanggal:** 2026-12-12
+**Upstream range:** `08fcba65..88f9e7dc`
+**Target WhatsApp:** `2.26.47.xx` sampai `2.26.49.xx`
+
+| Commit upstream | Status | Catatan |
+|---|---|---|
+| `f6d7b721` | N/A | Workflow CI upstream, fork tidak memakai workflow itu |
+| `dcfdb585` | adapted | SeenTick menandai status yang tampil, status expiry dua baris, marquee, DTX voice note, Stickers/CopySelection/DndMode/LockedChats. `PropsHook` N/A karena props fork ada di `Others.kt` |
+| `ddce7ee2` | adapted | WppCore, FStatusWpp, ChatLimit, HookBL, Utils, CustomView. `GlobalResourceHooker` dan `StatusMediaDownloader` tidak ada di fork |
+| `0248223a` | ported | DexKit dibuka ulang dari memori bila APK sumber hilang setelah update |
+| `2996e6fb` | N/A | Refactor ConversationItemListener dari Plus; fork tetap memakai hook `setAdapter` karena translator wrapper butuh titik itu |
+| `6846ef95` | adapted | FloatingBottomBar: FAB diangkat di atas bar dan tab terpilih di-clip ke bentuk bar (`cornerRadius` + `clipToOutline`) |
+| `7ac20a5e` | ported | Getter timestamp status nullable dan hasil negatif di-cache |
+| `c634115c` | N/A | Bump daftar versi upstream, urusan pipeline `new` |
+| `154655aa` | ported | Mode label bottom bar (ikon/label/label terpilih) |
+| `955bf005` | N/A | Changelog upstream |
+| `b3184915` | N/A | Bump versi upstream |
+| `1bff7b69` | adapted | Monet lanjutan: `ThemeProperties`, `BubbleColorSettings`, `ChatInfoTheme`, wallpaper default |
+| `20b81fdd` | ported | Doodle wallpaper diwarnai langsung lewat `BitmapShader` dan `PorterDuffColorFilter` |
+| `c61ec083` | ported | Guard precedence warna: monet vs custom colors vs manual bubble |
+| `3fb5af7e` | N/A | Merge PR upstream |
+| `4823ecaa` | ported | `propsBoolean[14447]` hanya dimatikan saat HD video aktif |
+| `089cbf3c` | adapted | Unduh status: fallback ke `status.db`, file dipindah ke folder media WhatsApp sebelum dibagikan |
+| `192ebc19` | adapted | AntiRevoke LID + phone: kolom `chatLid`/`chatPhone`, DB v17, blokir revoke yang terlewat |
+| `ce72d67f` | ported | `hookStanzaWriter` HideSeen dihapus |
+| `0bc555c9` | ported | Lookup kontak nomor telepon untuk chat LID di HideSeen dan CallPrivacy |
+| `bfcefa1b` | ported | Field timestamp edit dicari dengan fallback struktural |
+| `78122b35` | N/A | Changelog upstream |
+| `96c6bf23` | ported | ABI filter `x86_64` ditambahkan |
+| `2515c942` | adapted | JumpFirstMessage: mode menu dan tombol scroll, memakai `ids.xml` lokal |
+| `f8853e52` | ported | Event Tasker aktif kembali setelah migrasi Kotlin |
+| `c1660de2` | ported | Broadcast `OWN_MESSAGE_SENT` untuk pesan yang dikirim sendiri |
+| `c2036eb7` | adapted | Sembunyikan ikon launcher lewat `activity-alias` dan dialog konfirmasi |
+| `d7861aaa` | ported | Pilihan sumber toast AntiRevoke: pribadi, grup, status |
+| `f7089637` | N/A | Issue form GitHub upstream |
+| `7c0dbd06` | N/A | Changelog upstream |
+| `8fcc9d81` | N/A | Bump versi upstream |
+| `c380b077` | adapted | Hook 2.26.48: StatusItemWpp menerima FStatus/FMessage langsung, fallback scheme/provider, ShowOnline path token store, LockedChats set non-HashSet |
+| `d9590527` | N/A | Bump daftar versi upstream, urusan pipeline `new` |
+| `6806e97c` | adapted | TickReceiptInfo memakai `receipt_user`, DownloadCoverPhoto memakai `AlertDialogWpp`/`Utils.copyFile` fork |
+| `ecfadcc6` | N/A | Changelog upstream |
+| `88f9e7dc` | N/A | Bump versi upstream |
+
+Bukti:
+
+- `./gradlew :app:compileWhatsappDebugKotlin --offline` PASS.
+- `./gradlew :app:assembleWhatsappDebug --offline` PASS.
+- Hook belum diuji runtime di perangkat; status fitur baru tetap "ported/adapted" sampai ada bukti runtime.
+
+
 ## Port WaEnhancer 1.6.7 + dukungan WhatsApp 2.26.47.10
 
 **Tanggal:** 2026-11-28

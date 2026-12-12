@@ -49,11 +49,17 @@ class ShowEditMessage(loader: ClassLoader, preferences:SharedPreferences) :
         val getEditMessage = loadGetEditMessageMethod(classLoader)
         logDebug(getMethodDescriptor(getEditMessage))
 
+        val editTimestampField = runCatching {
+            com.mrksvt.waen.xposed.core.devkit.Unobfuscator
+                .loadMessageEditTimestampField(classLoader)
+        }.getOrNull()
+
         XposedBridge.hookMethod(onMessageEdit, object : XC_MethodHook() {
 
             override fun beforeHookedMethod(param: MethodHookParam) {
                 val invoked = callerMessageEditMethod.invoke(null, param.args[0])
-                val timestamp = XposedHelpers.getLongField(invoked, "A00")
+                val timestamp = editTimestampField?.getLong(invoked)
+                    ?: XposedHelpers.getLongField(invoked, "A00")
                 val fMessage = FMessageWpp(param.args[0])
                 val id = fMessage.rowId
                 val origMessage = MessageStore.getInstance().getCurrentMessageByID(id)

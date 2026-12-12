@@ -236,6 +236,18 @@ class UnobfuscatorCache private constructor(private val mApplication: Applicatio
         return fields.toTypedArray()
     }
 
+    fun getMethodOrNull(loader: ClassLoader, functionCall: FunctionCall<Method>): Method? {
+        val methodName = getKeyName()
+        val value = sPrefsCacheHooks.getString(methodName, null) ?: try {
+            val result = functionCall.call() ?: return null
+            saveMethod(methodName, result)
+            return result
+        } catch (_: Exception) {
+            return null
+        }
+        return runCatching { getMethodFromJsonString(loader, value) }.getOrNull()
+    }
+
     fun getMethod(loader: ClassLoader, functionCall: FunctionCall<Method>): Method {
         val methodName = getKeyName()
         val value = sPrefsCacheHooks.getString(methodName, null) ?: try {

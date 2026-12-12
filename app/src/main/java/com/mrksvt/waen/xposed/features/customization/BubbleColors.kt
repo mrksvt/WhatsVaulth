@@ -23,26 +23,22 @@ class BubbleColors(loader: ClassLoader, preferences:SharedPreferences) :
 
         val bubbleColor = prefs.getBoolean("bubble_color", false)
 
-        if (!bubbleColor && properties.getProperty("bubble_colors") != "true") return
+        val monetEnabled = DesignUtils.shouldUseMonetColors(prefs)
+        if (!bubbleColor && properties.getProperty("bubble_colors") != "true" && !monetEnabled) return
 
-        val bubbleLeftColor = if (bubbleColor) prefs.getInt(
-            "bubble_left",
-            0
-        ) else DesignUtils.checkSystemColor(
-            properties.getProperty(
-                "bubble_left",
-                "#00000000"
-            )
-        ).toColorInt()
-        val bubbleRightColor = if (bubbleColor) prefs.getInt(
-            "bubble_right",
-            0
-        ) else DesignUtils.checkSystemColor(
-            properties.getProperty(
-                "bubble_right",
-                "#00000000"
-            )
-        ).toColorInt()
+        val manualColors = if (bubbleColor) BubbleColorSettings.Colors(
+            prefs.getInt("bubble_left", 0), prefs.getInt("bubble_right", 0)
+        ) else null
+        val palettes = HashMap<Boolean, BubbleColorSettings.Colors>()
+        fun currentColors(): BubbleColorSettings.Colors {
+            val nightMode = DesignUtils.isNightMode()
+            return palettes.getOrPut(nightMode) {
+                BubbleColorSettings.resolve(manualColors, properties, monetEnabled, nightMode) { color ->
+                    val resolved = DesignUtils.checkSystemColor(color)
+                    if (DesignUtils.isValidColor(resolved)) resolved.toColorInt() else 0
+                }!!
+            }
+        }
 
         val dateWrapper = loadBallonDateDrawable(classLoader)
 
@@ -50,6 +46,7 @@ class BubbleColors(loader: ClassLoader, preferences:SharedPreferences) :
             @Throws(Throwable::class)
             override fun afterHookedMethod(param: MethodHookParam) {
                 val drawable = param.result as? Drawable? ?: return
+                val (bubbleLeftColor, bubbleRightColor) = currentColors()
                 val position = param.args[0] as Int
                 if (position == 3) {
                     if (bubbleRightColor == 0) return
@@ -72,6 +69,7 @@ class BubbleColors(loader: ClassLoader, preferences:SharedPreferences) :
             @Throws(Throwable::class)
             override fun afterHookedMethod(param: MethodHookParam) {
                 val drawable = param.result as? Drawable? ?: return
+                val (bubbleLeftColor, bubbleRightColor) = currentColors()
                 val position = param.args[1] as Int
                 if (position == 3) {
                     if (bubbleRightColor == 0) return
@@ -97,6 +95,7 @@ class BubbleColors(loader: ClassLoader, preferences:SharedPreferences) :
             override fun afterHookedMethod(param: MethodHookParam) {
                 val position = param.args[0] as Int
                 val draw = param.result as Drawable
+                val (bubbleLeftColor, bubbleRightColor) = currentColors()
                 val right = position == 3
                 if (right) {
                     if (bubbleRightColor == 0) return

@@ -93,7 +93,7 @@ class WppXposed : IXposedHookLoadPackage, IXposedHookInitPackageResources, IXpos
             return
         }
 
-        val modRes = XModuleResources.createInstance(MODULE_PATH, resparam.res)
+        val modRes = XModuleResources.createInstance(currentModulePath(), resparam.res)
         ResParam = resparam
         val resourceClasses = listOf(
             R.array::class.java,
@@ -145,6 +145,18 @@ class WppXposed : IXposedHookLoadPackage, IXposedHookInitPackageResources, IXpos
     @Throws(Throwable::class)
     override fun initZygote(startupParam: IXposedHookZygoteInit.StartupParam) {
         MODULE_PATH = startupParam.modulePath
+    }
+
+    private fun currentModulePath(): String? {
+        val knownPath = MODULE_PATH
+        if (!knownPath.isNullOrBlank() && java.io.File(knownPath).isFile) return knownPath
+        val context = runCatching { com.mrksvt.waen.xposed.utils.Utils.application }.getOrNull()
+        return runCatching {
+            context?.packageManager
+                ?.getApplicationInfo(BuildConfig.APPLICATION_ID, 0)
+                ?.sourceDir
+                ?.takeIf { java.io.File(it).isFile }
+        }.getOrNull() ?: knownPath
     }
 
     fun disableSecureFlag() {

@@ -35,8 +35,20 @@ class ShowOnline(loader: ClassLoader, preferences:SharedPreferences) : Feature(l
     private var sendPresenceMethod: Method? = null
     private var tcTokenMethod: Method? = null
     private var getStatusUser: Method? = null
-    private var fieldTokenDBInstance: Field? = null
+    private var tokenStorePath: List<Field>? = null
     private var tokenClass: Class<*>? = null
+
+    private fun findTokenStorePath(presenceClass: Class<*>, storeClass: Class<*>): List<Field>? {
+        ReflectionUtils.getFieldByExtendType(presenceClass, storeClass)?.let { return listOf(it) }
+        for (holder in presenceClass.fields) {
+            val type = holder.type
+            if (type.isPrimitive || type.isArray || type.name.startsWith("java.")) continue
+            val store = ReflectionUtils.getFieldByExtendType(type, storeClass) ?: continue
+            holder.isAccessible = true
+            return listOf(holder, store)
+        }
+        return null
+    }
 
     override fun doHook() {
         val showOnlineText = prefs.getBoolean("showonlinetext", false)
@@ -154,7 +166,7 @@ class ShowOnline(loader: ClassLoader, preferences:SharedPreferences) : Feature(l
         })
 
         tokenClass = sendPresenceMethod!!.parameterTypes[2]
-        fieldTokenDBInstance = ReflectionUtils.getFieldByExtendType(
+        tokenStorePath = findTokenStorePath(
             sendPresenceMethod!!.declaringClass, tcTokenMethod!!.declaringClass
         )
 
@@ -171,7 +183,10 @@ class ShowOnline(loader: ClassLoader, preferences:SharedPreferences) : Feature(l
                     }
                     val lastSeenText: TextView? = if (showOnlineText) view?.findViewById(0x7FFF0002) else null
 
-                    val tokenDBInstance = fieldTokenDBInstance!!.get(mInstancePresence)
+                    val storePath = tokenStorePath ?: return
+                    val tokenDBInstance = storePath.fold<Field, Any?>(mInstancePresence) { owner, field ->
+                        owner?.let { field.get(it) }
+                    }
                     val tokenData = ReflectionUtils.callMethod(tcTokenMethod, tokenDBInstance, userJid.userJid)
                     val tokenObj = tokenClass!!.constructors[0].newInstance(
                         if (tokenData == null) null else XposedHelpers.getObjectField(tokenData, "A01")

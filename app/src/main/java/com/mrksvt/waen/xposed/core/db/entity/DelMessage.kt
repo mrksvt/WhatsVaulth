@@ -7,7 +7,11 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "delmessages",
-    indices = [Index(value = ["jid", "msgid"], unique = true)]
+    indices = [
+        Index(value = ["jid", "msgid"], unique = true),
+        Index(name = "idx_delmessages_chat_lid", value = ["chat_lid"]),
+        Index(name = "idx_delmessages_chat_phone", value = ["chat_phone"])
+    ]
 )
 data class DelMessage(
     @PrimaryKey(autoGenerate = true)
@@ -16,6 +20,12 @@ data class DelMessage(
 
     @ColumnInfo(name = "jid")
     var jid: String? = null,
+
+    @ColumnInfo(name = "chat_lid")
+    var chatLid: String? = null,
+
+    @ColumnInfo(name = "chat_phone")
+    var chatPhone: String? = null,
 
     @ColumnInfo(name = "msgid")
     var msgid: String? = null,

@@ -174,6 +174,13 @@
     <string name="floating_bottom_bar_sum">Enable iOS-style floating bottom navigation bar</string>
     <string name="floating_bottom_bar_radius">Bottom Bar Corner Radius</string>
     <string name="floating_bottom_bar_radius_sum">Adjust the border radius of the floating bottom bar</string>
+    <string name="bottom_bar_mode">Bottom Bar Labels</string>
+    <string name="bottom_bar_mode_sum">Choose how the names under the bottom bar icons are shown</string>
+    <string name="bottom_bar_mode_default">Default</string>
+    <string name="bottom_bar_mode_auto">Auto</string>
+    <string name="bottom_bar_mode_selected">Only the open tab</string>
+    <string name="bottom_bar_mode_labeled">Always</string>
+    <string name="bottom_bar_mode_unlabeled">Never</string>
     <string name="selection_of_call_type">Enable selection of call type</string>
     <string name="selection_of_call_type_sum">Show an option to select whether you want a call via phone or WhatsApp</string>
     <string name="yes">Yes</string>
@@ -192,6 +199,8 @@
     <string name="enable_restart_button_sum">Add button in Home Screen to Restart App</string>
     <string name="toast_on_delete">Show toast notification on delete message</string>
     <string name="toast_on_delete_sum">Show toast notification if any contact deletes any message</string>
+    <string name="toastdeleted_sources">Show the toast for</string>
+    <string name="toastdeleted_sources_sum">Choose which chats show the deleted message toast</string>
     <string name="hideread_group">Hide Blue Tick in Groups</string>
     <string name="hideread_group_sum">View messages in groups screen without users knowing</string>
     <string name="show_freezeLastSeen_button">Show Freeze Last Seen Button</string>
@@ -318,6 +327,10 @@
     <string name="old_statuses">Old Statuses</string>
     <string name="old_statuses_sum">Change to the old statuses page vertically and without channels (NOTE: May cause lag in the interface)</string>
     <string name="force_english">Force English WhatsVault</string>
+    <string name="hide_launcher_icon">Hide WAE Icon</string>
+    <string name="hide_launcher_icon_sum">Hide WAE app icon from the launcher</string>
+    <string name="hide_launcher_icon_dialog_title">Hide Launcher Icon</string>
+    <string name="hide_launcher_icon_dialog_msg">If you hide the app icon, you can only open it from the WhatsApp settings menu or from the LSPosed/Vector manager.\n\nThe WhatsApp menu shortcut has been automatically enabled.</string>
     <string name="select_status_type">Select status type</string>
     <string name="open_camera">Open Camera</string>
     <string name="edit_text">Edit Text</string>
@@ -544,6 +557,7 @@
     <string name="contact_probably_not_added">Contact probably didn\'t add you!</string>
     <string name="jump_first_message">Jump to First Message</string>
     <string name="jump_first_message_sum">Add a button to skip the first message in the conversations screen</string>
+    <string name="jump_first_message_scroll_button">Above the scroll-to-bottom button</string>
     <string name="copy_selection_message_title">Copy Message Selection</string>
     <string name="copy_selection_message_sum">Add a button to select and copy a specific part of a message</string>
     <string name="copy_selection_action">✂ Copy Selection</string>
@@ -552,6 +566,7 @@
     <string name="mode_all">All</string>
     <string name="picker_contacts">Contacts</string>
     <string name="groups">Groups</string>
+    <string name="private_chats">Private chats</string>
     <string name="picker_no_results">No contacts found</string>
     <string name="picker_group">Group</string>
     <string name="picker_contact">Contact</string>
@@ -789,4 +804,13 @@
     <string name="status_expiration_time">Status expiration time</string>
     <string name="status_expiration_time_sum">Shows in the status viewer how long each status has left before it expires</string>
     <string name="status_expires_in">expires in %1$s</string>
+    <string name="tick_receipt_info">Clickable ticks</string>
+    <string name="tick_receipt_info_sum">Tap the ticks of a sent message to see when it was delivered and read</string>
+    <string name="receipt_delivered">Delivered: %s</string>
+    <string name="receipt_read">Read: %s</string>
+    <string name="receipt_played">Played: %s</string>
+    <string name="receipt_not_available">No delivery info yet</string>
+    <string name="receipt_time_ago">%s ago</string>
+    <string name="download_cover_photo_question">Download the cover photo?</string>
+    <string name="cover_photo_original_unavailable">Original not available, saving the image shown</string>
 </resources>

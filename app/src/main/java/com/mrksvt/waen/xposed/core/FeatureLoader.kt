@@ -63,12 +63,14 @@ import com.mrksvt.waen.xposed.features.general.SeenTick
 import com.mrksvt.waen.xposed.features.general.ShareLimit
 import com.mrksvt.waen.xposed.features.general.ShowEditMessage
 import com.mrksvt.waen.xposed.features.general.Tasker
+import com.mrksvt.waen.xposed.features.general.TickReceiptInfo
 import com.mrksvt.waen.xposed.features.general.StatusExpirationTime
 import com.mrksvt.waen.xposed.features.listeners.ContactItemListener
 import com.mrksvt.waen.xposed.features.listeners.ConversationItemListener
 import com.mrksvt.waen.xposed.features.listeners.MenuStatusListener
 import com.mrksvt.waen.xposed.features.media.CallRecording
 import com.mrksvt.waen.xposed.features.media.DownloadProfile
+import com.mrksvt.waen.xposed.features.media.DownloadCoverPhoto
 import com.mrksvt.waen.xposed.features.media.DownloadViewOnce
 import com.mrksvt.waen.xposed.features.media.MediaPreview
 import com.mrksvt.waen.xposed.features.media.MediaQuality
@@ -150,7 +152,7 @@ class FeatureLoader {
 
         @JvmStatic
         fun start(loader: ClassLoader, sourceDir: String) {
-            if (!Unobfuscator.initWithPath(sourceDir)) {
+            if (!Unobfuscator.initWithPath(sourceDir, loader)) {
                 XposedBridge.log("Can't init dexkit")
                 return
             }
@@ -557,6 +559,8 @@ class FeatureLoader {
                 DownloadViewOnce::class.java,
                 Channels::class.java,
                 DownloadProfile::class.java,
+                DownloadCoverPhoto::class.java,
+                TickReceiptInfo::class.java,
                 ChatFilters::class.java,
                 GroupAdmin::class.java,
                 Stickers::class.java,

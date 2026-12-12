@@ -217,7 +217,7 @@ class CustomToolbar(loader: ClassLoader, preferences:SharedPreferences) : Featur
             mSubtitle.text = bio
             mSubtitle.textSize = SUBTITLE_TEXT_SIZE
             mSubtitle.setTextColor(DesignUtils.getPrimaryTextColor())
-            mSubtitle.marqueeRepeatLimit = -1
+            mSubtitle.marqueeRepeatLimit = 3
             mSubtitle.ellipsize = TextUtils.TruncateAt.MARQUEE
             mSubtitle.isSingleLine = true
             mSubtitle.isSelected = true

@@ -56,12 +56,19 @@ class SeenTick(
     private val messageMap = ConcurrentHashMap<String, WeakReference<ImageView>>()
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob() + WaeCoroutineExceptionHandler)
 
+    @Volatile
+    private var lastSeenStatusId: String? = null
+
+    @Volatile
+    private var shownStatus: StatusItemWpp? = null
+
     companion object {
         private var mWaJobManager: Any? = null
         private var mSendReadClass: Class<*>? = null
         private var waJobManagerMethod: Method? = null
 
         private const val MAX_BLUE_TICK_SEND_MESSAGES = 50
+        private const val STATUS_PLAYBACK_ACTIVITY = "StatusPlaybackActivity"
 
         private var cachedSeenDrawable: Drawable? = null
         private var cachedUnseenDrawable: Drawable? = null
@@ -530,7 +537,38 @@ class SeenTick(
         )
     }
 
+    private fun hookShownStatus() {
+        val method = runCatching {
+            Unobfuscator.loadUnknownStatusPlaybackMethod(classLoader)
+        }.getOrNull() ?: run {
+            logDebug("Shown status hook unavailable")
+            return
+        }
+        XposedBridge.hookMethod(method, object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                val item = param.args.getOrNull(0) ?: return
+                StatusItemWpp.from(item)?.let { shownStatus = it }
+            }
+        })
+    }
+
+    private fun markShownStatusSeen(target: FMessageWpp.UserJid?) {
+        val status = shownStatus ?: return
+        if (WppCore.getCurrentActivity()?.javaClass?.simpleName != STATUS_PLAYBACK_ACTIVITY) return
+        if (status.isFromMe) return
+        val sender = status.senderJid ?: return
+        if (target != null && target != sender) return
+        if (lastSeenStatusId == status.messageID) return
+        lastSeenStatusId = status.messageID
+
+        getRegisteredView(status.messageID)?.let { view ->
+            view.post { setSeenButton(view, true) }
+        }
+        sendBlueTickStatus(listOf(status))
+    }
+
     private fun hookOnSendMessages() {
+        hookShownStatus()
 
         var messageJobMethod = Unobfuscator.loadBlueOnReplayMessageJobMethod(classLoader)
         if (messageJobMethod.parameterCount != 0) {
@@ -564,16 +602,9 @@ class SeenTick(
                     val userJid = FMessageWpp.UserJid(rawJid)
                     logDebug("BlueOnReply hook triggered jid=$rawJid isStatus=${userJid.isStatus} isGroup=${userJid.isGroup}")
                     if (userJid.isStatus) {
-                        val listStatus = MenuStatusListener.statusData.getCurrentItemList()
-
-                        listStatus.forEach { fstatus ->
-                            val view = getRegisteredView(fstatus.messageID)
-                            view?.post {
-                                setSeenButton(view, true)
-                            }
-                        }
-                        sendBlueTickStatus(listStatus)
+                        markShownStatusSeen(null)
                     } else {
+                        markShownStatusSeen(userJid)
                         sendBlueTick(userJid)
                     }
                 } catch (e: Exception) {

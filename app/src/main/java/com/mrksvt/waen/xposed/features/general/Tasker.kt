@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.os.Handler
 import android.text.TextUtils
 import androidx.core.content.ContextCompat
@@ -13,8 +14,9 @@ import com.mrksvt.waen.xposed.core.components.FMessageWpp
 import com.mrksvt.waen.xposed.core.devkit.Unobfuscator
 import com.mrksvt.waen.xposed.utils.Utils
 import de.robv.android.xposed.XC_MethodHook
-import android.content.SharedPreferences 
 import de.robv.android.xposed.XposedBridge
+import de.robv.android.xposed.XposedHelpers
+import org.luckypray.dexkit.query.enums.StringMatchType
 
 class Tasker(loader: ClassLoader, preferences:SharedPreferences) : Feature(loader, preferences) {
 
@@ -24,11 +26,52 @@ class Tasker(loader: ClassLoader, preferences:SharedPreferences) : Feature(loade
 
     @Throws(Throwable::class)
     override fun doHook() {
-        val taskerEnabled = prefs.getBoolean("tasker", false)
+        taskerEnabled = prefs.getBoolean("tasker", false)
         if (!taskerEnabled) return
 
         hookReceiveMessage()
+        hookOwnSentMessage()
         registerSenderMessage()
+    }
+
+    private fun hookOwnSentMessage() {
+        val messageJobMethod = Unobfuscator.loadBlueOnReplayMessageJobMethod(classLoader)
+        val messageSendClass = Unobfuscator.findFirstClassUsingName(
+            classLoader,
+            StringMatchType.EndsWith,
+            "SendE2EMessageJob"
+        )
+        XposedBridge.hookMethod(messageJobMethod, object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                val job = param.thisObject ?: return
+                if (!messageSendClass.isInstance(job)) return
+                val retryCount = runCatching {
+                    XposedHelpers.getIntField(job, "retryCount")
+                }.getOrDefault(0)
+                if (retryCount != 0) return
+                val rawJid = runCatching {
+                    XposedHelpers.getObjectField(job, "jid") as? String
+                }.getOrNull() ?: return
+                val messageId = runCatching {
+                    XposedHelpers.getObjectField(job, "id") as? String
+                }.getOrNull() ?: return
+                val userJid = FMessageWpp.UserJid(rawJid)
+                if (userJid.isNull || userJid.isStatus || userJid.isNewsletter) return
+                Utils.databaseExecutor.execute {
+                    val fMsg = FMessageWpp.Key(messageId, userJid, true).fMessage
+                        ?: return@execute
+                    val msg = fMsg.messageStr
+                    if (msg.isNullOrEmpty()) return@execute
+                    val name = WppCore.getContactName(userJid)
+                    val intent = Intent("com.mrksvt.waen.OWN_MESSAGE_SENT")
+                    intent.putExtra("number", userJid.phoneNumber)
+                    intent.putExtra("name", name)
+                    intent.putExtra("message", msg)
+                    intent.putExtra("group", userJid.isGroup)
+                    Utils.application.sendBroadcast(intent)
+                }
+            }
+        })
     }
 
     private fun registerSenderMessage() {
@@ -64,9 +107,11 @@ class Tasker(loader: ClassLoader, preferences:SharedPreferences) : Feature(loade
     }
 
     companion object {
+        @Volatile
+        private var taskerEnabled = false
+
         @JvmStatic
         fun sendTaskerEvent(name: String?, number: String?, event: String) {
-            val taskerEnabled = false
             if (!taskerEnabled) return
 
             val intent = Intent("com.mrksvt.waen.EVENT")

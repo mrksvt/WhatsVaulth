@@ -203,6 +203,14 @@ public class FeatureCatalog {
                 "homescreen",
                 Arrays.asList("wa enhancer", "open", "button")));
 
+        catalog.add(new SearchableFeature("hide_launcher_icon",
+                context.getString(R.string.hide_launcher_icon),
+                context.getString(R.string.hide_launcher_icon_sum),
+                SearchableFeature.Category.GENERAL_HOMESCREEN,
+                SearchableFeature.FragmentType.GENERAL,
+                "homescreen",
+                Arrays.asList("launcher", "icon", "hide")));
+
         catalog.add(new SearchableFeature("separategroups",
                 context.getString(R.string.separate_groups),
                 context.getString(R.string.separate_groups_sum),
@@ -291,6 +299,14 @@ public class FeatureCatalog {
                 SearchableFeature.FragmentType.GENERAL,
                 "conversation",
                 Arrays.asList("toast", "viewed", "read", "notification")));
+
+        catalog.add(new SearchableFeature("tick_receipt_info",
+                context.getString(R.string.tick_receipt_info),
+                context.getString(R.string.tick_receipt_info_sum),
+                SearchableFeature.Category.GENERAL_CONVERSATION,
+                SearchableFeature.FragmentType.GENERAL,
+                "conversation",
+                Arrays.asList("tick", "receipt", "delivered", "read")));
 
         catalog.add(new SearchableFeature("antirevoke",
                 context.getString(R.string.antirevoke),

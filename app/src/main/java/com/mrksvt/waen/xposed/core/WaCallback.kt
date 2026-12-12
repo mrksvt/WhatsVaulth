@@ -24,6 +24,7 @@ class WaCallback : ActivityLifecycleCallbacks {
 
     override fun onActivityResumed(activity: Activity) {
         WppCore.mCurrentActivity = activity
+        WppCore.restoreConversationJid(activity)
         updateState(activity, ActivityChangeState.ChangeType.RESUMED)
         triggerActivityState(activity, ActivityChangeState.ChangeType.RESUMED)
     }
@@ -39,6 +40,7 @@ class WaCallback : ActivityLifecycleCallbacks {
     }
 
     override fun onActivityDestroyed(activity: Activity) {
+        WppCore.forgetConversationJid(activity)
         updateState(activity, ActivityChangeState.ChangeType.DESTROYED)
         triggerActivityState(activity, ActivityChangeState.ChangeType.DESTROYED)
         cleanup()

@@ -271,29 +271,13 @@ object Utils {
     }
 
     fun getProperties(prefs: SharedPreferences, key: String?, checkKey: String?): Properties {
-        val properties = Properties()
-        if (checkKey != null && !prefs.getBoolean(checkKey, false)) return properties
-        val text = prefs.getString(key, "")!!
-        val pattern = Pattern.compile("^/\\*\\s*(.*?)\\s*\\*/", Pattern.DOTALL)
-        val matcher = pattern.matcher(text)
-
-        if (matcher.find()) {
-            val propertiesText = matcher.group(1)
-            val lines =
-                propertiesText!!.split("\\s*\\n\\s*".toRegex()).dropLastWhile { it.isEmpty() }
-                    .toTypedArray()
-
-            for (line in lines) {
-                val keyValue =
-                    line.split("\\s*=\\s*".toRegex()).dropLastWhile { it.isEmpty() }.toTypedArray()
-                val skey = keyValue[0].trim()
-                val value =
-                    keyValue[1].trim().replace("^\"|\"$".toRegex(), "") // Remove quotes, if any
-                properties[skey] = value
-            }
+        if (checkKey != null && !prefs.getBoolean(checkKey, false)) return Properties()
+        val text = prefs.getString(key, "").orEmpty()
+        return if (key == "custom_css") {
+            ThemeProperties.parse(prefs.getString("css_theme", "").orEmpty(), text)
+        } else {
+            ThemeProperties.parse(text)
         }
-
-        return properties
     }
 
     fun tryParseInt(wallpaperAlpha: String?, i: Int): Int {
@@ -305,10 +289,20 @@ object Utils {
     }
 
     fun getMyNumber(): String {
-        return FeatureLoader.mApp!!.getSharedPreferences(
+        // Akun lama menyimpan nomor di "ph"; build baru menyimpannya sebagai JID
+        // registrasi atau pasangan cc + ph, jadi ketiganya dicoba berurutan.
+        val prefs = FeatureLoader.mApp!!.getSharedPreferences(
             FeatureLoader.mApp!!.packageName + "_preferences_light",
             Context.MODE_PRIVATE
-        ).getString("ph", "")!!
+        )
+        prefs.getString("registration_jid", null)
+            ?.substringBefore('@')
+            ?.takeIf { it.isNotBlank() }
+            ?.let { return it }
+        val cc = prefs.getString("cc", null).orEmpty()
+        val ph = prefs.getString("ph", "").orEmpty()
+        if (cc.isNotEmpty() && ph.isNotEmpty()) return cc + ph
+        return ph
     }
 
 

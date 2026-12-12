@@ -10,7 +10,7 @@ import com.mrksvt.waen.xposed.core.db.dao.DelMessageDao
 import com.mrksvt.waen.xposed.core.db.entity.DelMessage
 import com.mrksvt.waen.xposed.core.db.entity.DeletedMessageBackupEntity
 
-@Database(entities = [DelMessage::class, DeletedMessageBackupEntity::class], version = 16, exportSchema = false)
+@Database(entities = [DelMessage::class, DeletedMessageBackupEntity::class], version = 17, exportSchema = false)
 abstract class DelMessageDatabase : RoomDatabase() {
 
     abstract fun delMessageDao(): DelMessageDao
@@ -20,7 +20,7 @@ abstract class DelMessageDatabase : RoomDatabase() {
         private var INSTANCE: DelMessageDatabase? = null
 
         private val DELMESSAGES_COLUMNS = listOf(
-            "_id", "jid", "msgid", "timestamp", "text", "mediaPath", "mediaType",
+            "_id", "jid", "chat_lid", "chat_phone", "msgid", "timestamp", "text", "mediaPath", "mediaType",
             "senderName", "wa", "contact", "intime", "deltime", "voiceFileName", "fileId"
         )
 
@@ -34,7 +34,7 @@ abstract class DelMessageDatabase : RoomDatabase() {
         private const val DELMESSAGES_DDL =
             "CREATE TABLE IF NOT EXISTS `delmessages` (" +
                 "`_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
-                "`jid` TEXT, `msgid` TEXT, `timestamp` INTEGER DEFAULT 0, `text` TEXT, " +
+                "`jid` TEXT, `chat_lid` TEXT, `chat_phone` TEXT, `msgid` TEXT, `timestamp` INTEGER DEFAULT 0, `text` TEXT, " +
                 "`mediaPath` TEXT, `mediaType` INTEGER DEFAULT -1, `senderName` TEXT, " +
                 "`wa` TEXT, `contact` TEXT, `intime` INTEGER DEFAULT 0, " +
                 "`deltime` INTEGER DEFAULT 0, `voiceFileName` TEXT, `fileId` TEXT)"
@@ -225,6 +225,25 @@ abstract class DelMessageDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                runCatching {
+                    db.execSQL("ALTER TABLE delmessages ADD COLUMN chat_lid TEXT")
+                }
+                runCatching {
+                    db.execSQL("ALTER TABLE delmessages ADD COLUMN chat_phone TEXT")
+                }
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS idx_delmessages_chat_lid " +
+                        "ON delmessages (chat_lid)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS idx_delmessages_chat_phone " +
+                        "ON delmessages (chat_phone)"
+                )
+            }
+        }
+
         private fun tableExists(db: SupportSQLiteDatabase, table: String): Boolean {
             db.query(
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
@@ -294,7 +313,8 @@ abstract class DelMessageDatabase : RoomDatabase() {
                         MIGRATION_12_13,
                         MIGRATION_13_14,
                         MIGRATION_14_15,
-                        MIGRATION_15_16
+                        MIGRATION_15_16,
+                        MIGRATION_16_17
                     )
                     .fallbackToDestructiveMigration(true)
                     .allowMainThreadQueries()

@@ -74,8 +74,8 @@ android {
         targetSdk = 34
         // Dinaikkan bertahap supaya build debug bisa dipasang sebagai pembaruan
         // (bukan install ulang) di perangkat yang sudah memakai versi sebelumnya.
-        versionCode = 15
-        versionName = "1.6.7$versionSuffix ($gitHash)_mrksvt"
+        versionCode = 16
+        versionName = "1.7.0$versionSuffix ($gitHash)_mrksvt"
         // versionName final ditentukan per buildType di applicationVariants.all
         multiDexEnabled = true
 
@@ -94,6 +94,7 @@ android {
         ndk {
             abiFilters.add("armeabi-v7a")
             abiFilters.add("arm64-v8a")
+            abiFilters.add("x86_64")
         }
 
         buildConfigField("Boolean", "RESET_ON_INSTALL", "false")
@@ -140,7 +141,7 @@ android {
                 "proguard-rules.pro"
             )
             buildConfigField("Boolean", "DONATUR", "false")
-            buildConfigField("String", "BUILD_VERSION_NAME", "\"1.6.7${versionSuffix} ($gitHash)_mrksvt\"")
+            buildConfigField("String", "BUILD_VERSION_NAME", "\"1.7.0${versionSuffix} ($gitHash)_mrksvt\"")
             buildConfigField("String", "TELEGRAM_BOT_TOKEN", "\"\"")
             buildConfigField("String", "TELEGRAM_CHAT_ID", "\"\"")
             // buildConfigField("Boolean", "DISABLE_ANTI_UPDATER", "true")  // Nonaktifkan jika tidak diperlukan
@@ -158,7 +159,7 @@ android {
                 "proguard-rules.pro"
             )
             buildConfigField("Boolean", "DONATUR", "true")
-            buildConfigField("String", "BUILD_VERSION_NAME", "\"1.6.7${versionSuffix} ($gitHash)_mrksvt\"")
+            buildConfigField("String", "BUILD_VERSION_NAME", "\"1.7.0${versionSuffix} ($gitHash)_mrksvt\"")
             buildConfigField("String", "TELEGRAM_BOT_TOKEN", "\"${donaturToken()}\"")
             buildConfigField("String", "TELEGRAM_CHAT_ID", "\"${donaturChatId()}\"")
         }
@@ -191,7 +192,7 @@ android {
         resValue("string", "app_name", appName)
 
         val buildSuffix = getBuildTypeSuffix(buildType.name)
-        val baseVersion = "1.6.7$versionSuffix-beta$buildSuffix ($gitHash)_mrksvt"
+        val baseVersion = "1.7.0$versionSuffix-beta$buildSuffix ($gitHash)_mrksvt"
 
         outputs.all {
             val apkName = if (isBusiness) "WhatsVault-Business" else "WhatsVault"

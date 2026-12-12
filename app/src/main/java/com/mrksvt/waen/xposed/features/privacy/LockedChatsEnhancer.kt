@@ -50,13 +50,19 @@ class LockedChatsEnhancer(classLoader: ClassLoader, preferences:SharedPreference
         val lockedChatsFields = ReflectionUtils.findAllFieldsUsingFilter(chatCacheClass) {
             f -> f.type == HashSet::class.java
         }
-        val lockedChatsField = lockedChatsFields.getOrNull(1) ?: lockedChatsFields.firstOrNull() ?: return
+        val lockedChatsField = lockedChatsFields.getOrNull(1) ?: lockedChatsFields.firstOrNull()
+            ?: ReflectionUtils.findAllFieldsUsingFilter(chatCacheClass) { f ->
+                f.type == Set::class.java &&
+                        !java.lang.reflect.Modifier.isStatic(f.modifiers)
+            }.singleOrNull() ?: return
 
         XposedBridge.hookAllConstructors(chatCacheClass, object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 chatCache = param.thisObject
             }
         })
+
+        hookMissedCallNotification(lockedChatsField)
 
         val loadedContacts = try {
             loadLoadedContactsMethod(classLoader)
@@ -80,7 +86,7 @@ class LockedChatsEnhancer(classLoader: ClassLoader, preferences:SharedPreference
                     ?: (XposedHelpers.getObjectField(holder, "A01") as? MutableList<*>)
                     ?: return
                 val cache = chatCache ?: return
-                val lockedChats = lockedChatsField.get(cache) as? HashSet<*> ?: return
+                val lockedChats = lockedChatsField.get(cache) as? Set<*> ?: return
                 if (lockedChats.isEmpty()) return
                 val lockedIds = HashSet<String>()
                 for (jid in lockedChats) {
@@ -99,6 +105,86 @@ class LockedChatsEnhancer(classLoader: ClassLoader, preferences:SharedPreference
                 }
             }
         })
+    }
+
+    private fun hookMissedCallNotification(lockedChatsField: java.lang.reflect.Field) {
+        val method = com.mrksvt.waen.xposed.core.devkit.Unobfuscator
+            .loadUpdateMissedCallNotificationMethod(classLoader) ?: run {
+            log("LockedChatsEnhancer: missed call notification update not found")
+            return
+        }
+        XposedBridge.hookMethod(method, object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                val manager = (if (java.lang.reflect.Modifier.isStatic(method.modifiers))
+                    param.args.getOrNull(0) else param.thisObject) ?: return
+                val lockedIdentifiers = getLockedIdentifiers(lockedChatsField)
+                if (lockedIdentifiers.isEmpty()) return
+                val listField = ReflectionUtils.findFieldUsingFilterIfExists(manager.javaClass) {
+                    !java.lang.reflect.Modifier.isStatic(it.modifiers) &&
+                            List::class.java.isAssignableFrom(it.type)
+                }?.apply { isAccessible = true } ?: return
+                val lock = ReflectionUtils.findFieldUsingFilterIfExists(manager.javaClass) {
+                    !java.lang.reflect.Modifier.isStatic(it.modifiers) &&
+                            it.type == java.util.concurrent.locks.ReentrantReadWriteLock::class.java
+                }?.apply { isAccessible = true }?.get(manager) as? java.util.concurrent.locks.ReentrantReadWriteLock
+                lock?.writeLock()?.lock()
+                try {
+                    val calls = listField.get(manager) as? List<*> ?: return
+                    val visibleCalls = calls.filterNot { isCallLogLocked(it, lockedIdentifiers) }
+                    if (visibleCalls.size != calls.size) {
+                        listField.set(manager, ArrayList(visibleCalls))
+                    }
+                } finally {
+                    lock?.writeLock()?.unlock()
+                }
+            }
+        })
+    }
+
+    private fun isCallLogLocked(callLog: Any?, lockedIdentifiers: Set<String>): Boolean {
+        if (callLog == null) return false
+        val groupJid = ReflectionUtils.findFieldUsingFilterIfExists(callLog.javaClass) {
+            it.type.name.endsWith(".GroupJid")
+        }?.apply { isAccessible = true }?.get(callLog)
+        if (groupJid != null) return isUserLocked(UserJid(groupJid), lockedIdentifiers)
+        val userJidType = UserJid.TYPE_USERJID
+        val keyField = ReflectionUtils.findFieldUsingFilterIfExists(callLog.javaClass) { field ->
+            field.type.declaredFields.any { userJidType.isAssignableFrom(it.type) } &&
+                    field.type.declaredFields.any { it.type == String::class.java }
+        }?.apply { isAccessible = true } ?: return false
+        val key = keyField.get(callLog) ?: return false
+        val peerJid = ReflectionUtils.findFieldUsingFilterIfExists(key.javaClass) {
+            userJidType.isAssignableFrom(it.type)
+        }?.apply { isAccessible = true }?.get(key) ?: return false
+        return isUserLocked(UserJid(peerJid), lockedIdentifiers)
+    }
+
+    private fun getLockedIdentifiers(lockedChatsField: java.lang.reflect.Field): Set<String> {
+        val cache = chatCache ?: return emptySet()
+        val lockedChats = try {
+            lockedChatsField.get(cache) as? Set<*> ?: return emptySet()
+        } catch (_: Throwable) {
+            return emptySet()
+        }
+        if (lockedChats.isEmpty()) return emptySet()
+        val identifiers = HashSet<String>()
+        for (item in lockedChats) {
+            if (item == null) continue
+            val userJid = UserJid(item)
+            userJid.phoneRawString?.let { identifiers.add(it) }
+            userJid.userRawString?.let { identifiers.add(it) }
+            userJid.phoneNumber?.let { identifiers.add(it) }
+        }
+        return identifiers
+    }
+
+    private fun isUserLocked(userJid: UserJid, lockedIdentifiers: Set<String>): Boolean {
+        val phoneRaw = userJid.phoneRawString
+        if (phoneRaw != null && lockedIdentifiers.contains(phoneRaw)) return true
+        val userRaw = userJid.userRawString
+        if (userRaw != null && lockedIdentifiers.contains(userRaw)) return true
+        val phoneNum = userJid.phoneNumber
+        return phoneNum != null && lockedIdentifiers.contains(phoneNum)
     }
 
     public override fun getPluginName(): String {

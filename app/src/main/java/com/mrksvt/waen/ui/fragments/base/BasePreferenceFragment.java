@@ -117,6 +117,31 @@ public abstract class BasePreferenceFragment extends PreferenceFragmentCompat
                 return true;
             });
         }
+
+        var hideLauncherIcon = (MaterialSwitchPreference) findPreference("hide_launcher_icon");
+        if (hideLauncherIcon != null) {
+            hideLauncherIcon.setOnPreferenceChangeListener((preference, newValue) -> {
+                if (newValue instanceof Boolean && (Boolean) newValue) {
+                    mPrefs.edit().putBoolean("open_wae", true).apply();
+                    new MaterialAlertDialogBuilder(requireContext())
+                            .setTitle(R.string.hide_launcher_icon_dialog_title)
+                            .setMessage(R.string.hide_launcher_icon_dialog_msg)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                }
+                return true;
+            });
+        }
+    }
+
+    private void setLauncherIconHidden(boolean hidden) {
+        var context = getContext();
+        if (context == null) return;
+        var state = hidden ? PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+        context.getPackageManager().setComponentEnabledSetting(
+                new android.content.ComponentName(context, "com.mrksvt.waen.activities.LauncherActivity"),
+                state, PackageManager.DONT_KILL_APP);
     }
 
     private boolean checkStoragePermission(Object newValue) {
@@ -163,6 +188,10 @@ public abstract class BasePreferenceFragment extends PreferenceFragmentCompat
         if (Objects.equals(key, "force_english")) {
             mPrefs.edit().commit();
             Utils.doRestart(requireContext());
+        }
+
+        if (Objects.equals(key, "hide_launcher_icon")) {
+            setLauncherIconHidden(mPrefs.getBoolean("hide_launcher_icon", false));
         }
 
         var igstatus = mPrefs.getBoolean("igstatus", false);

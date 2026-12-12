@@ -8,7 +8,11 @@ import android.content.pm.PackageManager
 import android.content.res.AssetManager
 import android.content.res.ColorStateList
 import android.content.res.Resources
+import android.graphics.BitmapShader
+import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
@@ -112,6 +116,9 @@ class CustomThemeV2(loader: ClassLoader, preferences:SharedPreferences) :
     private val resolvedColors = ConcurrentHashMap<Int, Int>()
 
     @Volatile
+    private var conversationBackgroundColors: Map<Int, Int> = emptyMap()
+
+    @Volatile
     private var colorsReady = false
 
     @Volatile
@@ -128,6 +135,12 @@ class CustomThemeV2(loader: ClassLoader, preferences:SharedPreferences) :
     override fun doHook() {
         properties = Utils.getProperties(prefs, "custom_css", "custom_filters")
         hookTheme()
+        if (DesignUtils.shouldUseMonetColors(prefs)) {
+            hookChatInfoTheme()
+            runCatching { hookDefaultChatWallpaper() }.onFailure {
+                log("Default Monet wallpaper unavailable: $it")
+            }
+        }
         hookThemeSchemes()
         hookWallpaper()
         XposedBridge.hookAllMethods(
@@ -305,18 +318,95 @@ class CustomThemeV2(loader: ClassLoader, preferences:SharedPreferences) :
             })
     }
 
+    private fun hookDefaultChatWallpaper() {
+        // This factory is used for DEFAULT wallpapers. Custom images and
+        // COLOR_WITH_WA_OVERLAY palettes create their drawables separately.
+        val factory = Unobfuscator.loadDefaultDoodleWallpaperMethod(classLoader)
+        require(Drawable::class.java.isAssignableFrom(factory.returnType))
+        val backdropFields = WallpaperDrawableFields.ofType(
+            factory.returnType, Int::class.javaPrimitiveType!!
+        )
+        val paintFields = WallpaperDrawableFields.ofType(factory.returnType, Paint::class.java)
+        var reportedFailure = false
+
+        XposedBridge.hookMethod(factory, object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                val drawable = param.result as? Drawable ?: return
+                runCatching {
+                    val nightMode = DesignUtils.isNightMode()
+                    val surface = resolveMonetColor(
+                        if (nightMode) "system_neutral1_900" else "system_neutral1_10"
+                    )
+                    val accent = resolveMonetColor(
+                        if (nightMode) "system_accent1_300" else "system_accent1_600"
+                    )
+                    if (surface == 0 || accent == 0) return
+                    // Tint the alpha texture itself. A matrix over the composed
+                    // wallpaper can turn the doodles gray when resource hooks
+                    // have already replaced the drawable's backdrop with Monet.
+                    val patternPaint = paintFields.mapNotNull { it.get(drawable) as? Paint }
+                        .single { it.shader is BitmapShader }
+                    // Ignore non-color integers (counters, dimensions, etc.).
+                    WallpaperDrawableFields.backdrop(drawable, backdropFields)
+                        ?.setInt(drawable, surface)
+                    patternPaint.colorFilter = PorterDuffColorFilter(
+                        MonetWallpaperColors.doodleColor(surface, accent),
+                        PorterDuff.Mode.SRC_IN
+                    )
+                    drawable.invalidateSelf()
+                }.onFailure {
+                    if (!reportedFailure) {
+                        reportedFailure = true
+                        log("Default Monet wallpaper tint failed: $it")
+                    }
+                }
+            }
+        })
+    }
+
+    private fun hookChatInfoTheme() {
+        // InfoCard draws its own content rectangle over View.background. Its
+        // XML color bypasses drawable/resource tinting and setContentColor.
+        // Set that semantic surface immediately before drawing, including after
+        // WhatsApp rebinds a card. Subclasses inherit this drawing method.
+        val infoCard = XposedHelpers.findClass("com.whatsapp.ui.coreui.InfoCard", classLoader)
+        val setContentColor =
+            runCatching { infoCard.getMethod("setContentColor", Int::class.javaPrimitiveType) }
+                .getOrNull() ?: return
+        XposedBridge.hookAllMethods(infoCard, "onDraw", object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                if (param.args.firstOrNull() !is Canvas) return
+                val view = param.thisObject as? View ?: return
+                ChatInfoTheme.safelyApply {
+                    ChatInfoTheme.cardContentColor(view)?.let { setContentColor.invoke(view, it) }
+                }
+            }
+        })
+        WppCore.addListenerActivity { activity, type ->
+            if (type != WppCore.ActivityChangeState.ChangeType.RESUMED ||
+                !ChatInfoTheme.isChatInfo(activity)
+            ) return@addListenerActivity
+            val root = activity.window.decorView
+            root.post { ChatInfoTheme.safelyApply { ChatInfoTheme.applyTree(root) } }
+        }
+        ViewHookDispatcher.onAttachedToWindow { view ->
+            val activity = WppCore.getCurrentActivity() ?: return@onAttachedToWindow
+            if (!ChatInfoTheme.isChatInfo(activity)) return@onAttachedToWindow
+            view.post { ChatInfoTheme.safelyApply { ChatInfoTheme.apply(view) } }
+        }
+    }
+
     fun loadAndApplyColors() {
         colorsReady = false
         resolvedColors.clear()
+        conversationBackgroundColors = emptyMap()
         IColors.initColors()
 
         var primaryColorInt = prefs.getInt("primary_color", 0)
         var textColorInt = prefs.getInt("text_color", 0)
         var backgroundColorInt = prefs.getInt("background_color", 0)
         val changeColorEnabled = prefs.getBoolean("changecolor", false)
-        val changeColorMode = prefs.getString("changecolor_mode", "manual")
-        val useMonetColors = changeColorEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                && changeColorMode == "monet"
+        val useMonetColors = DesignUtils.shouldUseMonetColors(prefs)
 
         if (useMonetColors) {
             val primaryMonetColor = resolveMonetColor(
@@ -384,6 +474,14 @@ class CustomThemeV2(loader: ClassLoader, preferences:SharedPreferences) :
         IColors.colors.putAll(IColors.primaryColors)
         IColors.colors.putAll(IColors.textColors)
         IColors.colors.putAll(IColors.backgroundColors)
+        if (useMonetColors) {
+            conversationBackgroundColors = ConversationBackgroundColors.palette(
+                DesignUtils.isNightMode(), backgroundColorInt
+            )
+            for ((original, replacement) in conversationBackgroundColors) {
+                IColors.colors[IColors.toString(original)] = IColors.toString(replacement)
+            }
+        }
         IColors.primaryColors.clear()
         IColors.textColors.clear()
 
@@ -514,12 +612,15 @@ class CustomThemeV2(loader: ClassLoader, preferences:SharedPreferences) :
     }
 
     private fun checkNotApplyColor(color: Int): Boolean {
+        if (color == 0xff12181c.toInt() || conversationBackgroundColors.containsKey(color)) {
+            return false
+        }
         val activity = WppCore.getCurrentActivity()
         if (activity != null && isConversation(activity)
             && ReflectionUtils.isCalledFromStrings("getValue")
             && !ReflectionUtils.isCalledFromStrings("android.view")
         ) {
-            return color != 0xff12181c.toInt()
+            return true
         }
         return false
     }
@@ -537,8 +638,19 @@ class CustomThemeV2(loader: ClassLoader, preferences:SharedPreferences) :
                     if (obj.id == id) return
                 }
                 is Paint -> {
-                    val currentActivity = WppCore.getCurrentActivity()
-                    if (currentActivity == null || isConversation(currentActivity)) return
+                    val currentActivity = WppCore.getCurrentActivity() ?: return
+                    // Chat bubbles have their own hooks. Only replace stock
+                    // backdrop colors here, keeping text and bubbles untouched.
+                    if (isConversation(currentActivity)) {
+                        conversationBackgroundColors[color]?.let { param.args[0] = it }
+                        return
+                    }
+                    val mappedColor = mapColor(color)
+                    // Collapsing info headers update their scrim after resume.
+                    param.args[0] = if (DesignUtils.shouldUseMonetColors(prefs)
+                        && ChatInfoTheme.isChatInfo(currentActivity)
+                    ) ChatInfoTheme.replaceSurfaceColor(mappedColor) else mappedColor
+                    return
                 }
             }
             param.args[0] = mapColor(color)

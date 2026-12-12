@@ -30,10 +30,6 @@ class HideSeen(loader: ClassLoader, preferences:SharedPreferences) :
          */
         private const val READ_FLAG_FIELD = "A17"
 
-        // Children that mark a receipt as a call signalling stanza instead of a delivery
-        // receipt. Dropping those would break call setup.
-        private val CALL_RECEIPT_TAGS = setOf("offer", "accept", "reject", "enc_rekey")
-
         @JvmStatic
         fun generateFMessageKey(protocolTreeNodeWpp: ProtocolTreeNodeWpp): FMessageWpp.Key? {
             val fromKV = protocolTreeNodeWpp.attributes.first { it.key == "to" }
@@ -57,7 +53,6 @@ class HideSeen(loader: ClassLoader, preferences:SharedPreferences) :
         hookSendReadReceiptJob()
         hookReceiptMethod()
         hookSenderPlayedBusiness()
-        hookStanzaWriter()
         hookEnforceHiding()
     }
 
@@ -71,52 +66,6 @@ class HideSeen(loader: ClassLoader, preferences:SharedPreferences) :
         hideReceipt = prefs.getBoolean("hidereceipt", false)
         hideReceiptUnknown = prefs.getBoolean("hidereceipt_unknown", false)
 
-    }
-
-    /**
-     * Drops delivery receipts that WhatsApp writes to the socket directly, bypassing the
-     * receipt builder. Without this the other side can still see "delivered" while
-     * "read" is hidden.
-     */
-    private fun hookStanzaWriter() {
-        val stanzaWriterMethod = try {
-            Unobfuscator.loadStanzaWriterMethod(classLoader)
-        } catch (t: Throwable) {
-            logDebug("HideSeen: stanza writer not found, delivery receipts not filtered: ${t.message}")
-            return
-        }
-
-        XposedBridge.hookMethod(stanzaWriterMethod, object : XC_MethodHook() {
-            override fun beforeHookedMethod(param: MethodHookParam) {
-                try {
-                    val node = param.args.getOrNull(0) ?: return
-                    if (!ProtocolTreeNodeWpp.TYPE.isInstance(node)) return
-                    val receipt = ProtocolTreeNodeWpp(node)
-                    if (receipt.tag != "receipt" || !revealsDelivery(receipt)) return
-
-                    val userJid =
-                        receipt.attributes.firstOrNull { it.key == "to" }?.userJid ?: return
-                    val messageId = receipt.getFirstKeyValue("id") ?: return
-                    if (userJid.isNull || userJid.isStatus || userJid.isNewsletter) return
-
-                    val fmessageKey = FMessageWpp.Key(messageId, userJid, false)
-                    if (!shouldBlockReceipt(fmessageKey)) return
-
-                    param.result = null
-                    insertHiddenIfAbsent(fmessageKey)
-                } catch (t: Throwable) {
-                    logDebug("HideSeen: stanza writer hook error: ${t.message}")
-                }
-            }
-        })
-    }
-
-    private fun revealsDelivery(receipt: ProtocolTreeNodeWpp): Boolean {
-        if (receipt.children.any { it.tag in CALL_RECEIPT_TAGS }) return false
-        return when (receipt.getFirstKeyValue("type")) {
-            null, "inactive" -> true
-            else -> false
-        }
     }
 
     private fun hookSendReadReceiptJob() {
@@ -337,7 +286,7 @@ class HideSeen(loader: ClassLoader, preferences:SharedPreferences) :
 
     private fun isUnknownNumber(userJid: FMessageWpp.UserJid): Boolean {
         if (!hideReceiptUnknown || userJid.isGroup || userJid.isStatus || userJid.isNewsletter) return false
-        return WaContactWpp.getWaContactFromJid(userJid)?.isSavedContact() == false
+        return WaContactWpp.isSavedContact(userJid) == false
     }
 
     private fun checkPrivacyAndHideReceipt(userJid: FMessageWpp.UserJid): Boolean {

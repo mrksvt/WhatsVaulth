@@ -19,6 +19,8 @@ class HideTabs(loader: ClassLoader, preferences:SharedPreferences) : Feature(loa
 
     @Throws(Throwable::class)
     override fun doHook() {
+        prefs.getString("bottom_bar_mode", null)?.toIntOrNull()?.let { applyBottomBarMode(it) }
+
         val hidetabs = prefs.getStringSet("hidetabs", null)
         val igstatus = prefs.getBoolean("igstatus", false)
         if (hidetabs.isNullOrEmpty()) return
@@ -112,6 +114,26 @@ class HideTabs(loader: ClassLoader, preferences:SharedPreferences) : Feature(loa
 
     override fun getPluginName(): String {
         return "Hide Tabs"
+    }
+
+    private fun applyBottomBarMode(mode: Int) {
+        val bottomNavigationViewClass = Unobfuscator.loadBottomNavigationViewClass(classLoader)
+        runCatching {
+            XposedHelpers.findAndHookMethod(
+                bottomNavigationViewClass,
+                "setLabelVisibilityMode",
+                Int::class.javaPrimitiveType,
+                object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        param.args[0] = mode
+                    }
+                })
+            XposedBridge.hookAllConstructors(bottomNavigationViewClass, object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    XposedHelpers.callMethod(param.thisObject, "setLabelVisibilityMode", mode)
+                }
+            })
+        }.onFailure { logDebug("Bottom bar label mode unavailable: ${it.message}") }
     }
 
     private fun getNewTabIndex(hidetabs: List<Int>, indexAtual: Int, index: Int): Int {

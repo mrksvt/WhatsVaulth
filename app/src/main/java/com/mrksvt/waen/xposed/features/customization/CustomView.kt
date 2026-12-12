@@ -46,6 +46,7 @@ import cz.vutbr.web.css.TermColor
 import cz.vutbr.web.css.TermFloatValue
 import cz.vutbr.web.css.TermFunction
 import cz.vutbr.web.css.TermLength
+import cz.vutbr.web.css.TermOperator
 import cz.vutbr.web.css.TermURI
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
@@ -1489,7 +1490,7 @@ class CustomView(loader: ClassLoader, preferences:SharedPreferences) : Feature(l
                 is TermFunction -> {
                     st.type = SerialTerm.FUNCTION
                     st.strValue = term.functionName
-                    val values = term.getValues(true)
+                    val values = term.getValues(true) ?: term.filter { it !is TermOperator }
                     st.args = ArrayList()
                     for (v in values) st.args!!.add(toSerialTerm(v))
                 }

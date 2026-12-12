@@ -44,6 +44,20 @@ class AntiRevoke(loader: ClassLoader, preferences:SharedPreferences) :
 
         private const val FIELD_ORIGINAL_DATE_TEXT = "originalMessage"
         private const val FIELD_DECORATED_DATE_TEXT = "decoratedMessage"
+        private const val FIELD_BOUND_MESSAGE_ID = "revokeBoundMessageId"
+        private const val FIELD_ORIGINAL_CLICKABLE = "revokeOriginalClickable"
+        private const val FIELD_DELETED_DRAWABLE = "revokeDeletedDrawable"
+        private const val MAX_ALERTED_REVOCATIONS = 256
+
+        private val alertedRevocations: MutableSet<String> = java.util.Collections.synchronizedSet(
+            java.util.Collections.newSetFromMap(
+                object : java.util.LinkedHashMap<String, Boolean>() {
+                    override fun removeEldestEntry(
+                        eldest: MutableMap.MutableEntry<String, Boolean>?
+                    ): Boolean = size > MAX_ALERTED_REVOCATIONS
+                }
+            )
+        )
 
         // Per-row async lookup caches. Each visible row does one async point-query
         // on the composite (jid,msgid) index; results are memoized. Both caches are
@@ -101,10 +115,12 @@ class AntiRevoke(loader: ClassLoader, preferences:SharedPreferences) :
 
 
         private fun persistRevokedMessage(fMessage: FMessageWpp, messageID: String) {
-            val stripJID = fMessage.key.remoteJid.phoneNumber ?: return
-            negativeCache.remove(cacheKey(stripJID, messageID))
+            val remoteJid = fMessage.key.remoteJid
+            val chatKey = remoteJid.chatKey ?: return
+            negativeCache.remove(cacheKey(chatKey, messageID))
             DelMessageStore.getInstance(Utils.application).insertMessage(
-                stripJID,
+                remoteJid.lidRawString,
+                remoteJid.pnRawString,
                 messageID,
                 System.currentTimeMillis()
             )
@@ -233,8 +249,14 @@ class AntiRevoke(loader: ClassLoader, preferences:SharedPreferences) :
                 val targetKey = param.args?.lastOrNull { FStatusWpp.FStatusKey.TYPE.isInstance(it) }
                     ?: return
                 val fStatusKey = FStatusWpp.FStatusKey(targetKey)
-                val fstatus = fStatusKey.fStatus ?: return
-                val fMessage = fstatus.fMessage ?: return
+                val fMessage = fStatusKey.fStatus?.fMessage
+                if (fMessage == null) {
+                    if (!fStatusKey.isFromMe && revokedStatusResult() != 0) {
+                        persistStatusRevokeWithoutFMessage(fStatusKey)
+                        blockRevokeCall(param, status = true)
+                    }
+                    return
+                }
                 if (!fStatusKey.isFromMe && handleRevocationAttempt(fMessage, fStatusKey.messageID) != 0) {
                     blockRevokeCall(param, status = true)
                 }
@@ -257,7 +279,8 @@ class AntiRevoke(loader: ClassLoader, preferences:SharedPreferences) :
                 val deviceJid = fMessage.deviceJid
 
                 val shouldIntercept = if (messageKey.remoteJid.isGroup) {
-                    deviceJid != null && handleRevocationAttempt(fMessage, messageId) != 0
+                    (!messageKey.isFromMe || deviceJid != null) &&
+                        handleRevocationAttempt(fMessage, messageId) != 0
                 } else {
                     !messageKey.isFromMe && handleRevocationAttempt(fMessage, messageId) != 0
                 }
@@ -325,15 +348,17 @@ class AntiRevoke(loader: ClassLoader, preferences:SharedPreferences) :
 
         val key = fMessage.key
         val boundMessageId = key.messageID
-        val jid = key.remoteJid.phoneNumber ?: return
+        val jid = key.remoteJid.chatKey ?: return
         val rowId = fMessage.rowId
 
         // Reset synchronously so a recycled view never shows a stale revoke mark,
         // then resolve the real state off the main thread.
-        dateTextView.paint.isUnderlineText = false
-        dateTextView.setOnClickListener(null)
-        dateTextView.setCompoundDrawables(null, null, null, null)
-        restoreDateText(dateTextView)
+        resetRevokedDecoration(dateTextView)
+        XposedHelpers.setAdditionalInstanceField(
+            dateTextView,
+            FIELD_BOUND_MESSAGE_ID,
+            boundMessageId
+        )
 
         val cacheId = cacheKey(jid, boundMessageId)
         timestampCache[cacheId]?.let { timestamp ->
@@ -347,6 +372,7 @@ class AntiRevoke(loader: ClassLoader, preferences:SharedPreferences) :
             if (timestamp <= 0) return@execute
             mainHandler.post {
                 if (!dateTextView.isAttachedToWindow) return@post
+                if (!isDateViewBoundTo(dateTextView, boundMessageId)) return@post
                 if (boundView != null && !ConversationItemListener.isViewBoundToMessage(boundView, boundMessageId)) return@post
                 applyRevokedUI(dateTextView, antirevokeValue, boundMessageId, boundView, timestamp)
             }
@@ -384,6 +410,40 @@ class AntiRevoke(loader: ClassLoader, preferences:SharedPreferences) :
 
         negativeCache[ownId] = true
         return 0
+    }
+
+    private fun isDateViewBoundTo(dateTextView: TextView, messageId: String): Boolean {
+        return XposedHelpers.getAdditionalInstanceField(
+            dateTextView,
+            FIELD_BOUND_MESSAGE_ID
+        ) == messageId
+    }
+
+    private fun resetRevokedDecoration(dateTextView: TextView) {
+        restoreDateText(dateTextView)
+
+        val originalClickable = XposedHelpers.getAdditionalInstanceField(
+            dateTextView,
+            FIELD_ORIGINAL_CLICKABLE
+        ) as? Boolean
+        if (originalClickable != null) {
+            dateTextView.paint.isUnderlineText = false
+            dateTextView.setOnClickListener(null)
+            dateTextView.isClickable = originalClickable
+            XposedHelpers.removeAdditionalInstanceField(dateTextView, FIELD_ORIGINAL_CLICKABLE)
+        }
+
+        val deletedDrawable = XposedHelpers.getAdditionalInstanceField(
+            dateTextView,
+            FIELD_DELETED_DRAWABLE
+        ) as? android.graphics.drawable.Drawable
+        if (deletedDrawable != null) {
+            val drawables = dateTextView.compoundDrawables
+            if (drawables[2] === deletedDrawable) {
+                dateTextView.setCompoundDrawables(drawables[0], drawables[1], null, drawables[3])
+            }
+            XposedHelpers.removeAdditionalInstanceField(dateTextView, FIELD_DELETED_DRAWABLE)
+        }
     }
 
     private fun restoreDateText(dateTextView: TextView) {
@@ -428,6 +488,13 @@ class AntiRevoke(loader: ClassLoader, preferences:SharedPreferences) :
     ) {
         val date = dateFormatThreadLocal.get()?.format(Date(timestamp))
         dateTextView.paint.isUnderlineText = true
+        if (XposedHelpers.getAdditionalInstanceField(dateTextView, FIELD_ORIGINAL_CLICKABLE) == null) {
+            XposedHelpers.setAdditionalInstanceField(
+                dateTextView,
+                FIELD_ORIGINAL_CLICKABLE,
+                dateTextView.isClickable
+            )
+        }
         dateTextView.setOnClickListener {
             if (boundView != null && !ConversationItemListener.isViewBoundToMessage(boundView, boundMessageId)) return@setOnClickListener
             val toastMessage =
@@ -442,15 +509,39 @@ class AntiRevoke(loader: ClassLoader, preferences:SharedPreferences) :
                 val drawable = Utils.application.getDrawable(R.drawable.deleted)
                 dateTextView.setCompoundDrawablesWithIntrinsicBounds(null, null, drawable, null)
                 dateTextView.compoundDrawablePadding = 5
+                XposedHelpers.setAdditionalInstanceField(
+                    dateTextView,
+                    FIELD_DELETED_DRAWABLE,
+                    drawable
+                )
             }
         }
     }
 
+    private fun persistStatusRevokeWithoutFMessage(fStatusKey: FStatusWpp.FStatusKey) {
+        val remoteJid = fStatusKey.remoteJid
+        val chatKey = remoteJid.chatKey ?: return
+        Utils.databaseExecutor.execute {
+            DelMessageStore.getInstance(Utils.application).insertMessage(
+                remoteJid.lidRawString,
+                remoteJid.pnRawString,
+                fStatusKey.messageID,
+                System.currentTimeMillis()
+            )
+        }
+    }
+
+    private fun revokedStatusResult(): Int {
+        return prefs.getString("antirevokestatus", "0")?.toIntOrNull() ?: 0
+    }
+
     private fun handleRevocationAttempt(fMessage: FMessageWpp, messageId: String): Int {
-        try {
-            handleRevocationAlert(fMessage)
-        } catch (e: Exception) {
-            log(e)
+        if (alertedRevocations.add(messageId)) {
+            try {
+                handleRevocationAlert(fMessage)
+            } catch (e: Exception) {
+                log(e)
+            }
         }
 
         val revokeBoolean = prefs.getString(
@@ -611,7 +702,15 @@ class AntiRevoke(loader: ClassLoader, preferences:SharedPreferences) :
         val taskerAction = if (jidAuthor.isStatus) "deleted_status" else "deleted_message"
 
         if (prefs.getBoolean("toastdeleted", false)) {
-            Utils.showToast(message, Toast.LENGTH_LONG)
+            val source = when {
+                jidAuthor.isStatus -> "status"
+                jidAuthor.isGroup -> "groups"
+                else -> "private"
+            }
+            val sources = prefs.getStringSet("toastdeleted_sources", null)
+            if (sources == null || source in sources) {
+                Utils.showToast(message, Toast.LENGTH_LONG)
+            }
         }
 
         Tasker.sendTaskerEvent(name, actualAuthor.phoneNumber, taskerAction)

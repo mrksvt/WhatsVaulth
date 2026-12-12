@@ -52,6 +52,8 @@ import java.security.cert.X509Certificate;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.LinkedList;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
@@ -75,10 +77,34 @@ public final class HookBL {
         return new JcaPEMKeyConverter().getKeyPair(pemKeyPair);
     }
 
+    private static final Pattern PEM_BLOCK = Pattern.compile(
+            "-----BEGIN ([A-Z0-9 ]+)-----(.*?)-----END \\1-----", Pattern.DOTALL);
+
+    private static String normalizePem(String text, String defaultType) {
+        Matcher match = PEM_BLOCK.matcher(text);
+        String type = defaultType;
+        String body = text;
+        if (match.find()) {
+            type = match.group(1).trim();
+            body = match.group(2);
+        }
+        StringBuilder out = new StringBuilder();
+        out.append("-----BEGIN ").append(type).append("-----\n");
+        body = body.replaceAll("\\s+", "");
+        for (int i = 0; i < body.length(); i += 64) {
+            out.append(body, i, Math.min(body.length(), i + 64)).append('\n');
+        }
+        out.append("-----END ").append(type).append("-----\n");
+        return out.toString();
+    }
+
     private static Certificate parseCert(String cert) throws Throwable {
         PemObject pemObject;
         try (PemReader reader = new PemReader(new StringReader(cert))) {
             pemObject = reader.readPemObject();
+        }
+        if (pemObject == null) {
+            throw new IllegalArgumentException("Keybox certificate is not a valid PEM block");
         }
 
         X509CertificateHolder holder = new X509CertificateHolder(pemObject.getContent());
@@ -314,7 +340,7 @@ public final class HookBL {
             // Get private key
             org.w3c.dom.NodeList privateKeyNodes = keyElement.getElementsByTagName("PrivateKey");
             if (privateKeyNodes.getLength() > 0) {
-                String privateKeyContent = privateKeyNodes.item(0).getTextContent().replaceAll(" {2,}", "");
+                String privateKeyContent = normalizePem(privateKeyNodes.item(0).getTextContent(), "PRIVATE KEY");
 
                 // Get certificate chain
                 org.w3c.dom.NodeList certChainNodes = keyElement.getElementsByTagName("CertificateChain");
@@ -327,7 +353,7 @@ public final class HookBL {
                         certs_EC.clear();
 
                         for (int j = 0; j < certificateNodes.getLength(); j++) {
-                            String certContent = certificateNodes.item(j).getTextContent().replaceAll(" {2,}", "");
+                            String certContent = normalizePem(certificateNodes.item(j).getTextContent(), "CERTIFICATE");
                             certs_EC.add(parseCert(certContent));
                         }
                     } else if ("rsa".equals(algorithm)) {
@@ -335,8 +361,7 @@ public final class HookBL {
                         certs_RSA.clear();
 
                         for (int j = 0; j < certificateNodes.getLength(); j++) {
-                            String certContent = certificateNodes.item(j).getTextContent().replaceAll(" {2,}", "");
-                            ;
+                            String certContent = normalizePem(certificateNodes.item(j).getTextContent(), "CERTIFICATE");
                             certs_RSA.add(parseCert(certContent));
                         }
                     }

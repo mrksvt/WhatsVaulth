@@ -33,6 +33,7 @@ import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.util.Collections
+import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
 
 @SuppressLint("StaticFieldLeak")
@@ -64,10 +65,12 @@ object WppCore {
     private var cachedMessageStoreKey: Method? = null
     private var conversationJidField: Field? = null
     private var meManagerPhoneJidField: Field? = null
+    private var meManagerPhoneJidGetters: List<Method> = emptyList()
     private var meManagerInstance: Any? = null
     private var mConversationDelegate: Any? = null
     private var statusToMessageMethod: Method? = null
     private var statusToMessageMapper: Any? = null
+    private val conversationJids = Collections.synchronizedMap(WeakHashMap<Activity, FMessageWpp.UserJid>())
 
     @JvmStatic
     @Throws(Exception::class)
@@ -135,8 +138,16 @@ object WppCore {
 
         // load me current PhoneJid
         val meManagerClass = Unobfuscator.loadMeManagerClass(loader)
-        meManagerPhoneJidField =
-            ReflectionUtils.getFieldByType(meManagerClass, FMessageWpp.UserJid.TYPE_PHONEUSERJID)
+        val phoneJidType = FMessageWpp.UserJid.TYPE_PHONEUSERJID
+        meManagerPhoneJidField = ReflectionUtils.getFieldByType(meManagerClass, phoneJidType)
+        meManagerPhoneJidGetters = meManagerClass.declaredMethods
+            .filter {
+                it.parameterCount == 0 &&
+                        it.returnType == phoneJidType &&
+                        Modifier.isPublic(it.modifiers) &&
+                        !Modifier.isStatic(it.modifiers)
+            }
+            .onEach { it.isAccessible = true }
         XposedBridge.hookAllConstructors(meManagerClass, object : XC_MethodHook() {
             @Throws(Throwable::class)
             override fun beforeHookedMethod(param: MethodHookParam) {
@@ -451,6 +462,7 @@ object WppCore {
     fun getCurrentUserJid(): FMessageWpp.UserJid? {
         return try {
             val conversation = getCurrentConversation() ?: return null
+            conversationJids[conversation]?.let { return it }
             var conversationDelegate = mConversationDelegate
             if (conversation.javaClass.simpleName == "HomeActivity") {
                 val convFragmentMethod =
@@ -659,9 +671,39 @@ object WppCore {
     }
 
     @JvmStatic
+    fun getFMessageFromRowId(rowId: Long): Any? {
+        val messageStore = mCachedMessageStore ?: return null
+        val method = runCatching {
+            Unobfuscator.loadCachedMessageStoreRowIdMethod(messageStore.javaClass.classLoader!!)
+        }.getOrNull()?.takeIf { it.declaringClass.isInstance(messageStore) } ?: return null
+        return try {
+            method.invoke(messageStore, rowId)
+        } catch (e: Exception) {
+            XposedBridge.log(e)
+            null
+        }
+    }
+
+    @JvmStatic
+    fun restoreConversationJid(activity: Activity) {
+        if (activity.javaClass.simpleName != "Conversation") return
+        val jid = activity.intent?.extras?.getString("jid") ?: return
+        conversationJids[activity] = FMessageWpp.UserJid(jid)
+    }
+
+    @JvmStatic
+    fun forgetConversationJid(activity: Activity) {
+        conversationJids.remove(activity)
+    }
+
+    @JvmStatic
     fun getMyUserJid(): FMessageWpp.UserJid? {
         return try {
-            FMessageWpp.UserJid(meManagerPhoneJidField?.get(meManagerInstance))
+            val meManager = meManagerInstance ?: return null
+            val phoneJid = meManagerPhoneJidGetters.firstNotNullOfOrNull { getter ->
+                runCatching { getter.invoke(meManager) }.getOrNull()
+            } ?: meManagerPhoneJidField?.get(meManager)
+            FMessageWpp.UserJid(phoneJid)
         } catch (e: Exception) {
             XposedBridge.log(e)
             null

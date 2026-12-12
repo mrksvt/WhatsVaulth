@@ -79,7 +79,7 @@ class StatusDownload(loader: ClassLoader, preferences:SharedPreferences) : Featu
             }
 
             Utils.executor.execute {
-                val file = resolveFile(statusItem)
+                val file = resolveFile(statusItem)?.let { shareableFile(it) }
                 if (file == null) {
                     Utils.showToast(Utils.getString(R.string.download_not_available), Toast.LENGTH_SHORT)
                     return@execute
@@ -96,9 +96,27 @@ class StatusDownload(loader: ClassLoader, preferences:SharedPreferences) : Featu
                 }
             }
 
+        } catch (_: java.util.concurrent.CancellationException) {
         } catch (e: Throwable) {
             Utils.showToast(e.message, Toast.LENGTH_SHORT)
         }
+    }
+
+    /**
+     * Files resolved from WhatsApp private storage are refused by the composer.
+     * Move them into a public share folder under WhatsApp's media directory.
+     */
+    private fun shareableFile(file: File): File {
+        if (!file.absolutePath.startsWith("/data/")) return file
+        val dir = File(WppCore.getRootWhatsAppDir(), SHARE_DIR_NAME).apply { mkdirs() }
+        val limit = System.currentTimeMillis() - SHARE_FILE_MAX_AGE_MS
+        dir.listFiles()?.filter { it.lastModified() < limit }?.forEach { it.delete() }
+        val target = File(dir, file.name)
+        if (!file.renameTo(target)) {
+            file.copyTo(target, overwrite = true)
+            file.delete()
+        }
+        return target
     }
 
     private fun resolveFile(statusItem: StatusItemWpp): File? {
@@ -136,6 +154,11 @@ class StatusDownload(loader: ClassLoader, preferences:SharedPreferences) : Featu
 
     override fun getPluginName(): String {
         return "Download Status"
+    }
+
+    companion object {
+        private const val SHARE_DIR_NAME = "wae_status_shares"
+        private const val SHARE_FILE_MAX_AGE_MS = 60 * 60 * 1000L
     }
 
     @Throws(Exception::class)
