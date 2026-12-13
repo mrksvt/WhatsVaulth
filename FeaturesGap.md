@@ -77,7 +77,14 @@ Bukti:
 
 Perubahan pendukung: `SeparateGroup.hookTabCount` memakai `runCatching` untuk loader log-only tersebut agar plugin tidak gagal saat anchor berubah lagi.
 
-**Status:** compile dan assemble PASS (flavor Whatsapp + Business). Uji runtime di perangkat **ditangguhkan** atas permintaan user, jadi belum ada klaim hook berjalan di 2.27.1.6.
+**Status:** compile dan assemble PASS (flavor Whatsapp + Business). Uji runtime 2026-12-13 di WhatsApp 2.27.1.6:
+- Versi dikenali (tidak ada `Unsupported version`), 83 plugin termuat, `Loaded Hooks in 12363ms`, tanpa `PLUGIN ERROR` dan tanpa crash.
+- Bottom bar label: mode `Always` menampilkan label semua tab, `Never` menyembunyikan semua label.
+- TickReceiptInfo: toast `Read: 9 hari, 12 jam ago` muncul saat centang diketuk.
+- AntiRevoke: `delmessages.db` tetap v17 (kolom LID/phone + 2 index), 22 baris tersimpan.
+- SeparateGroup memakai guard baru (`tab validator guard X.1Jz`), HideSeen memasang `enforceHiding` dan menahan read receipt.
+- WhatsApp Business 2.26.46.8 dengan APK modul yang sama: 83 plugin, `Loaded Hooks in 11572ms`, tanpa error.
+- Belum diverifikasi penuh di 2.27: alur UI DownloadCoverPhoto, tombol JumpFirstMessage, dan event Tasker (hook terpasang, aksi belum diuji).
 
 
 ## Port WaEnhancer 1.6.7 + dukungan WhatsApp 2.26.47.10

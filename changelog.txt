@@ -7,7 +7,8 @@ WhatsVault 1.7.0 2.27.1.xx
 * Pencarian anchor tab count dan revoke status mengikuti string yang berubah di WhatsApp 2.27
 
 [NOTE]
-* Build lolos compile dan assemble, uji runtime di perangkat ditangguhkan
+* Diuji runtime di WhatsApp 2.27.1.6: 83 plugin termuat, label bottom bar dan tick receipt berjalan, tanpa error hook
+* Build lolos compile dan assemble untuk flavor Whatsapp + Business
 
 WhatsVault 1.7.0 2.26.49.xx
 
