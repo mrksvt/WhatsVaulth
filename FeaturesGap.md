@@ -62,6 +62,24 @@ Bukti:
 - Status fitur baru tetap "ported/adapted" bila belum ada bukti runtime spesifik (mis. DownloadCoverPhoto dan JumpFirstMessage hanya diverifikasi sampai hook terpasang, bukan alur UI penuh).
 
 
+## Dukungan WhatsApp 2.27.1.xx
+
+**Tanggal:** 2026-12-13
+**APK acuan:** `2.27.1.6` (ditarik dari perangkat ke `.target/com.whatsapp_2.27.1.6_base.apk`)
+
+`check_anchors.py` vs pool `2.26.49.6` menemukan 2 regresi:
+519 literals, OK=142, OK-CONTAINS=106, REGRESSION=0, DEAD=262 setelah perbaikan.
+
+| Anchor lama | Pengganti | Alasan |
+|---|---|---|
+| `required free space should be > 0` | `PlaybackErrorEvictCache: After eviction attempt`, fallback `Tried to set badge for invalid` | Literal lama hilang dari dex 2.27. Hasil `loadTabCountMethod` hanya dipakai untuk log, jadi anchor pengganti tidak memengaruhi fungsi SeparateGroup |
+| `RevokeStatusManager/failed` | `RevokeStatusManager/cannot resolve authenticated revoke poster`, fallback `RevokeStatusOrphanResolver` | Pesan lama diganti pesan lain di kelas yang sama |
+
+Perubahan pendukung: `SeparateGroup.hookTabCount` memakai `runCatching` untuk loader log-only tersebut agar plugin tidak gagal saat anchor berubah lagi.
+
+**Status:** compile dan assemble PASS (flavor Whatsapp + Business). Uji runtime di perangkat **ditangguhkan** atas permintaan user, jadi belum ada klaim hook berjalan di 2.27.1.6.
+
+
 ## Port WaEnhancer 1.6.7 + dukungan WhatsApp 2.26.47.10
 
 **Tanggal:** 2026-11-28

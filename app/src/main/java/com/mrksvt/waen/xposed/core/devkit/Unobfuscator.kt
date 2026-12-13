@@ -668,10 +668,17 @@ object Unobfuscator {
     @JvmStatic
     fun loadTabCountMethod(classLoader: ClassLoader): Method {
         return UnobfuscatorCache.getInstance().getMethod(classLoader) {
+            // 2.27.x menghapus literal lama (free space) dari dex.
+            // Hasil method ini hanya dipakai untuk log, jadi anchor pengganti
+            // cukup stabil dan tidak memengaruhi fungsi SeparateGroup.
             findFirstMethodUsingStrings(
                 classLoader,
                 StringMatchType.Contains,
-                "required free space should be > 0"
+                "PlaybackErrorEvictCache: After eviction attempt"
+            ) ?: findFirstMethodUsingStrings(
+                classLoader,
+                StringMatchType.Contains,
+                "Tried to set badge for invalid"
             )
                 ?: throw Exception("TabCount method not found")
         }
@@ -4266,11 +4273,17 @@ object Unobfuscator {
     fun loadAntiRevokeFStatusMethod(classLoader: ClassLoader): Method {
         return UnobfuscatorCache.getInstance().getMethod(classLoader) {
             val fStatusKeyClass = loadFStatusKeyClass(classLoader)
+            // 2.27.x mengganti literal lama (revoke failed) dengan pesan lain
+            // di kelas RevokeStatusManager yang sama.
             val clazz = findFirstClassUsingStrings(
                 classLoader,
                 StringMatchType.Contains,
-                "RevokeStatusManager/failed"
-            )
+                "RevokeStatusManager/cannot resolve authenticated revoke poster"
+            ) ?: findFirstClassUsingStrings(
+                classLoader,
+                StringMatchType.Contains,
+                "RevokeStatusOrphanResolver"
+            ) ?: throw Exception("Revoke FStatus class not found")
             ReflectionUtils.findMethodUsingFilter(clazz) { method ->
                 method.parameterCount > 0 && fStatusKeyClass.isAssignableFrom(method.parameterTypes[0])
             } ?: clazz!!.declaredMethods.firstOrNull { method ->

@@ -1,3 +1,14 @@
+WhatsVault 1.7.0 2.27.1.xx
+
+[ADDED]
+* Dukungan WhatsApp 2.27.1.xx
+
+[FIXED]
+* Pencarian anchor tab count dan revoke status mengikuti string yang berubah di WhatsApp 2.27
+
+[NOTE]
+* Build lolos compile dan assemble, uji runtime di perangkat ditangguhkan
+
 WhatsVault 1.7.0 2.26.49.xx
 
 [ADDED]
