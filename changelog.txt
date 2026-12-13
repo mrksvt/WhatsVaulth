@@ -30,9 +30,11 @@ WhatsVault 1.7.0 2.26.49.xx
 * Status tanpa getter timestamp tidak lagi gagal setiap kali module dimuat
 * Revoke status tanpa FMessage dan revoke grup dari pesan sendiri ikut diblokir
 * Unduh foto sampul dan status gagal ketika file hanya ada di penyimpanan privat
+* Mode label bottom bar tidak aktif di 2.26.49 karena method label pindah ke superclass
+* Rekaman panggilan kehilangan JID lawan bicara setelah class `VoipCall` dihapus di 2.26.49
 
 [NOTE]
-* Port ini lolos compile dan assemble; hook belum diuji runtime di perangkat
+* Diuji runtime di WhatsApp 2.26.49.6 dan WhatsApp Business 2.26.46.8: 83 plugin termuat, tanpa error hook
 * versionCode 16
 
 WhatsVault 1.6.7 2.26.47.xx

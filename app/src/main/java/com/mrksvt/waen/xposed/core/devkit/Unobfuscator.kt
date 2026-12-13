@@ -3291,6 +3291,26 @@ object Unobfuscator {
         }
     }
 
+    /**
+     * `com.whatsapp.voipcalling.VoipCall` tidak ada lagi di 2.26.49.x, jadi
+     * implementasi konkret `getPeerJid()` dicari lewat nama method literal.
+     */
+    @JvmStatic
+    fun loadGetPeerJidMethods(classLoader: ClassLoader): List<Method> {
+        return runCatching {
+            bridge.findMethod {
+                searchPackages("com.whatsapp")
+                matcher {
+                    name = "getPeerJid"
+                    paramCount(0)
+                }
+            }.filter {
+                it.isMethod && !Modifier.isAbstract(it.modifiers) &&
+                    it.returnType?.name?.endsWith("Jid") == true
+            }.mapNotNull { runCatching { it.getMethodInstance(classLoader) }.getOrNull() }
+        }.getOrDefault(emptyList())
+    }
+
     @Throws(Exception::class)
     @JvmStatic
     fun loadVoipActivityClass(classLoader: ClassLoader): Class<*> {

@@ -49,7 +49,17 @@ Bukti:
 
 - `./gradlew :app:compileWhatsappDebugKotlin --offline` PASS.
 - `./gradlew :app:assembleWhatsappDebug --offline` PASS.
-- Hook belum diuji runtime di perangkat; status fitur baru tetap "ported/adapted" sampai ada bukti runtime.
+- Uji runtime 2026-12-12/13 di perangkat (WA `2.26.49.6`, W4B `2.26.46.8`):
+  - 83 plugin termuat di kedua paket, `Loaded Hooks in 574ms`/`464ms`, tanpa `PLUGIN ERROR` dan tanpa crash.
+  - Mode label bottom bar terverifikasi: `Always` menampilkan label semua tab, `Never` menyembunyikan semua label.
+  - TickReceiptInfo terverifikasi: ketuk centang pesan terkirim memunculkan toast `Read: 8 hari, 2 jam ago`.
+  - AntiRevoke LID: database `delmessages.db` di perangkat sudah versi 17 dengan kolom `chat_lid`, `chat_phone`, dan index `idx_delmessages_chat_lid`/`idx_delmessages_chat_phone`.
+  - HideSeen tetap membatasi read receipt (log `Enforce hiding read receipt`) tanpa error.
+  - Preferensi baru muncul di UI: `tick_receipt_info`, `bottom_bar_mode`, `jump_first_message_mode`, `hide_launcher_icon`, `show_toast_for`.
+- Perbaikan saat uji runtime:
+  - `HideTabs`: `XposedHelpers.findMethodExact` hanya melihat method yang dideklarasikan di kelas itu, sedangkan `setLabelVisibilityMode` ada di superclass pada 2.26.49.x. Hook sekarang menelusuri rantai superclass dan memakai `XposedBridge.hookMethod`; hook constructor dipisah agar satu kegagalan tidak mematikan yang lain.
+  - `CallRecording`: `com.whatsapp.voipcalling.VoipCall` sudah tidak ada di 2.26.49.6, sehingga `getPeerJid()` gagal di-hook. Fallback baru mencari method konkret `getPeerJid()` 0 argumen lewat DexKit; terverifikasi `hooked 3 method(s)` dan log error hilang.
+- Status fitur baru tetap "ported/adapted" bila belum ada bukti runtime spesifik (mis. DownloadCoverPhoto dan JumpFirstMessage hanya diverifikasi sampai hook terpasang, bukan alur UI penuh).
 
 
 ## Port WaEnhancer 1.6.7 + dukungan WhatsApp 2.26.47.10

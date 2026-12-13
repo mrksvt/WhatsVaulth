@@ -118,22 +118,37 @@ class HideTabs(loader: ClassLoader, preferences:SharedPreferences) : Feature(loa
 
     private fun applyBottomBarMode(mode: Int) {
         val bottomNavigationViewClass = Unobfuscator.loadBottomNavigationViewClass(classLoader)
+
+        // XposedHelpers.findMethodExact only looks at declared methods, while
+        // setLabelVisibilityMode lives on a superclass in 2.26.49.x.
         runCatching {
-            XposedHelpers.findAndHookMethod(
-                bottomNavigationViewClass,
-                "setLabelVisibilityMode",
-                Int::class.javaPrimitiveType,
-                object : XC_MethodHook() {
-                    override fun beforeHookedMethod(param: MethodHookParam) {
-                        param.args[0] = mode
-                    }
-                })
+            var current: Class<*>? = bottomNavigationViewClass
+            while (current != null) {
+                val method = current.declaredMethods.firstOrNull {
+                    it.name == "setLabelVisibilityMode" && it.parameterTypes.size == 1 &&
+                        (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                            it.parameterTypes[0] == Int::class.javaObjectType)
+                }
+                if (method != null) {
+                    XposedBridge.hookMethod(method, object : XC_MethodHook() {
+                        override fun beforeHookedMethod(param: MethodHookParam) {
+                            param.args[0] = mode
+                        }
+                    })
+                    return@runCatching
+                }
+                current = current.superclass
+            }
+            logDebug("Bottom bar label mode method not found")
+        }.onFailure { logDebug("Bottom bar label mode unavailable: ${it.message}") }
+
+        runCatching {
             XposedBridge.hookAllConstructors(bottomNavigationViewClass, object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     XposedHelpers.callMethod(param.thisObject, "setLabelVisibilityMode", mode)
                 }
             })
-        }.onFailure { logDebug("Bottom bar label mode unavailable: ${it.message}") }
+        }.onFailure { logDebug("Bottom bar label mode constructor hook unavailable: ${it.message}") }
     }
 
     private fun getNewTabIndex(hidetabs: List<Int>, indexAtual: Int, index: Int): Int {

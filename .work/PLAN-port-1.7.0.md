@@ -20,6 +20,7 @@ Sumber kebenaran: `.target/upstream` (origin/master `88f9e7dc`).
 - [x] WP-13 TickReceiptInfo + DownloadCoverPhoto (`6806e97c`).
 - [x] WP-14 Docs: `changelog.txt`, `FeaturesGap.md`, versionCode 16 / 1.7.0.
 - [x] WP-15 Build gate: `compileWhatsappDebugKotlin` dan `assembleWhatsappDebug` PASS (offline).
+- [x] WP-16 Uji runtime di perangkat (WA 2.26.49.6, W4B 2.26.46.8): 83 plugin termuat tanpa error, label bottom bar dan TickReceiptInfo terverifikasi, DB AntiRevoke v17. Perbaikan: fallback superclass `setLabelVisibilityMode` dan fallback DexKit `getPeerJid()`.
 
 ## N/A
 
@@ -27,6 +28,6 @@ Sumber kebenaran: `.target/upstream` (origin/master `88f9e7dc`).
 
 ## Risiko
 
-- Hook baru belum diuji runtime; kebutuhan perangkat tetap jadi gate rilis.
+- Hook baru sudah diuji runtime dasar; alur UI penuh (DownloadCoverPhoto, JumpFirstMessage, Tasker) tetap perlu uji manual lanjutan.
 - Refactor listener Plus sengaja tidak diambil karena translator wrapper fork bergantung pada hook `setAdapter`.
 - AntiRevoke DB naik ke versi 17; migrasi memakai `runCatching` agar instalasi lama tidak crash.

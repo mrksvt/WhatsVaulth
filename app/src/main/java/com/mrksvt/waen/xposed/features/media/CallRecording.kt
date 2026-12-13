@@ -228,27 +228,27 @@ class CallRecording(
     }
 
     private fun hookPeerJidMethod() {
-        try {
-            val callClass = classLoader.loadClass("com.whatsapp.voipcalling.VoipCall")
-            val methods = callClass.declaredMethods
-            for (method in methods) {
-                if (method.name == "getPeerJid" && method.parameterCount == 0) {
-                    XposedBridge.hookMethod(method, object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            val peerJid = param.result
-                            if (peerJid != null) {
-                                setCurrentUserJid(peerJid, "getPeerJid")
-                            }
-                        }
-                    })
-                    logDebug("WaEnhancer: getPeerJid() hooked successfully")
-                    return
-                }
-            }
+        val methods = runCatching {
+            classLoader.loadClass("com.whatsapp.voipcalling.VoipCall").declaredMethods
+                .filter { it.name == "getPeerJid" && it.parameterCount == 0 }
+        }.getOrDefault(emptyList())
+            .ifEmpty { Unobfuscator.loadGetPeerJidMethods(classLoader) }
+
+        if (methods.isEmpty()) {
             logDebug("WaEnhancer: getPeerJid() method not found")
-        } catch (e: Throwable) {
-            logDebug("WaEnhancer: getPeerJid() hook failed: ${e.message}")
+            return
         }
+        for (method in methods) {
+            XposedBridge.hookMethod(method, object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    val peerJid = param.result
+                    if (peerJid != null) {
+                        setCurrentUserJid(peerJid, "getPeerJid")
+                    }
+                }
+            })
+        }
+        logDebug("WaEnhancer: getPeerJid() hooked ${methods.size} method(s)")
     }
 
     /**
