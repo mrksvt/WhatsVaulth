@@ -3859,11 +3859,21 @@ object Unobfuscator {
             if (loadedAll.isNotEmpty()) return@getMethod loadedAll[0].getMethodInstance(classLoader)
 
             // Fallback terakhir: method di ContactPickerFragment yang menerima payload list kontak.
-            val pickerFragment = findFirstClassUsingName(
+            // 2.27.2+: FQN lengkap kelas hilang dari string pool (masih ada sebagai descriptor dex),
+            // jadi cari kelasnya lewat string log yang tetap dipakai, baru cocokkan nama kelasnya.
+            val pickerFragment = runCatching {
+                findFirstClassUsingName(
+                    classLoader,
+                    StringMatchType.EndsWith,
+                    "contact.ui.picker.ContactPickerFragment"
+                )
+            }.getOrNull() ?: findFirstClassUsingStrings(
                 classLoader,
                 StringMatchType.EndsWith,
-                "contact.ui.picker.ContactPickerFragment"
-            )
+                "ContactPickerFragment"
+            )?.let { cls ->
+                cls.takeIf { it.name.endsWith("contact.ui.picker.ContactPickerFragment") }
+            }
             if (pickerFragment != null) {
                 val candidate = pickerFragment.declaredMethods.firstOrNull { m ->
                     m.parameterCount == 1 &&
